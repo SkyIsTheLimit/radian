@@ -43,6 +43,20 @@ export function LoadedResources() {
           </EmptyHeader>
         </Empty>
       ) : (
+        <>
+        <div className="flex flex-col gap-4 md:hidden">
+          {resources.map((resource) => (
+            <article key={resource.id} className="flex flex-col gap-1 border-b pb-4">
+              <p className="font-medium break-all">{resource.path}</p>
+              <p className="text-sm text-muted-foreground">
+                {resource.kind} · {resource.scope}
+              </p>
+              <Badge variant={statusVariant(resource.status)}>{resource.status}</Badge>
+              <p className="text-sm">{resource.reason}</p>
+            </article>
+          ))}
+        </div>
+        <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -67,6 +81,8 @@ export function LoadedResources() {
             ))}
           </TableBody>
         </Table>
+        </div>
+        </>
       )}
     </div>
   )

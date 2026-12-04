@@ -56,7 +56,7 @@ const allow = (from, types) => ({
 })
 
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**"] },
+  { ignores: ["dist/**", "node_modules/**", "src/routeTree.gen.ts"] },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
@@ -84,7 +84,7 @@ export default tseslint.config(
         element("app-layout", "src/app/layouts"),
         element("shared", "src/shared"),
       ],
-      "boundaries/files": [{ pattern: "src/main.tsx", category: "entry" }],
+      "boundaries/files": [{ pattern: "src/router.tsx", category: "entry" }],
     },
     rules: {
       "react/no-multi-comp": "error",

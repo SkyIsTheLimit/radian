@@ -20,6 +20,27 @@ export function PrecedenceTable() {
           The effective column is the value Pi would use. A blocked project value is saved, but it does not win.
         </p>
       </div>
+      <div className="flex flex-col gap-4 md:hidden">
+        {rows.map((row) => (
+          <article key={row.id} className="flex flex-col gap-1 border-b pb-4">
+            <p className="font-medium">{row.label}</p>
+            <p className="text-sm">
+              User <span className="tabular-nums">{row.globalDisplay}</span>
+            </p>
+            <p className="text-sm">
+              Project <span className="tabular-nums">{row.projectDisplay}</span>
+            </p>
+            <p className="text-sm font-medium">
+              Effective <span className="tabular-nums">{row.effectiveDisplay}</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant={sourceVariant(row.source)}>{row.source}</Badge>
+              {row.blocked ? <Badge variant="destructive">Not loaded</Badge> : null}
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="hidden md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -45,6 +66,7 @@ export function PrecedenceTable() {
           ))}
         </TableBody>
       </Table>
+      </div>
     </section>
   )
 }

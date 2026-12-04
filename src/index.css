@@ -183,3 +183,44 @@ textarea {
     animation: none;
   }
 }
+
+@media (max-width: 767px) {
+  button,
+  a,
+  input,
+  textarea,
+  [data-slot="select-trigger"],
+  [data-slot="toggle-group-item"] {
+    min-height: 44px;
+  }
+
+  [data-slot="toggle-group-item"],
+  [data-size^="icon"],
+  [data-slot="sheet-close"],
+  [data-slot="dialog-close"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-slot="table-container"] {
+    overflow: visible;
+  }
+
+  [data-slot="table"] {
+    display: block;
+    width: 100%;
+  }
+
+  [data-slot="table-header"] {
+    display: none;
+  }
+
+  [data-slot="table-body"],
+  [data-slot="table-row"],
+  [data-slot="table-cell"] {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
