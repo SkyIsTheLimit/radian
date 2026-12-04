@@ -1,6 +1,6 @@
 # radian
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
