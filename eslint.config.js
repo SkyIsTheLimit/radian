@@ -1,3 +1,4 @@
+import js from "@eslint/js"
 import query from "@tanstack/eslint-plugin-query"
 import router from "@tanstack/eslint-plugin-router"
 import boundaries from "eslint-plugin-boundaries"
@@ -18,7 +19,17 @@ const allow = (from, types) => ({
 })
 
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "src/routeTree.gen.ts"] },
+  {
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      ".output/**",
+      ".tanstack/**",
+      "src/routeTree.gen.ts",
+    ],
+  },
+  js.configs.recommended,
+  tseslint.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
