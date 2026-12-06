@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { AGENT_DIRECTORY, emptyStore } from "./types"
 import {
   addProject,
@@ -24,6 +24,28 @@ function withProject() {
 }
 
 describe("projects", () => {
+  it("creates project and instruction IDs without randomUUID", () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    try {
+      const project = addProject(emptyStore(), { name: "Radian", directory: projectDir })
+      const id = project.store.selectedProjectId
+      const instruction = saveInstruction(project.store, {
+        scope: "user",
+        directory: AGENT_DIRECTORY,
+        name: "AGENTS.md",
+        content: "local",
+      })
+      const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      expect(project.error).toBeNull()
+      expect(instruction.error).toBeNull()
+      expect(id).toMatch(uuidV4)
+      expect(instruction.store.instructions[0]?.id).toMatch(uuidV4)
+      expect(instruction.store.instructions[0]?.id).not.toBe(id)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("rejects a relative directory and a duplicate, then selects the new project", () => {
     const relative = addProject(emptyStore(), { name: "Nope", directory: "radian" })
     expect(relative.error).toMatch(/absolute directory/)

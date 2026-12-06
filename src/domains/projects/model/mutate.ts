@@ -7,7 +7,7 @@ import type { InstructionInput, MutationResult, Project, Settings, Store } from 
 export function addProject(
   store: Store,
   input: { name: string; directory: string },
-  id: string = crypto.randomUUID(),
+  id?: string,
 ): MutationResult {
   const directory = normalizeDirectory(input.directory)
   if (!directory) {
@@ -17,9 +17,9 @@ export function addProject(
     return { store, error: "That working directory is already a project." }
   }
   const name = input.name.trim() || basename(directory)
-  const project: Project = { id, name, directory }
+  const project: Project = { id: id ?? createId(), name, directory }
   return {
-    store: { ...store, projects: [...store.projects, project], selectedProjectId: id },
+    store: { ...store, projects: [...store.projects, project], selectedProjectId: project.id },
     error: null,
   }
 }
@@ -74,14 +74,14 @@ export function clearProjectSettings(store: Store, projectId: string): MutationR
   return { store: { ...store, projectSettings: withoutKey(store.projectSettings, projectId) }, error: null }
 }
 
-export function saveInstruction(store: Store, input: InstructionInput, id: string = crypto.randomUUID()): MutationResult {
+export function saveInstruction(store: Store, input: InstructionInput, id?: string): MutationResult {
   const directory = normalizeDirectory(input.directory)
   if (!directory) return { store, error: "Enter an absolute directory for the instruction file." }
   const nextInput = { ...input, directory }
   const valid = validateInstruction(store, nextInput)
   if (!valid.ok) return { store, error: valid.error }
   const file = {
-    id: input.id ?? id,
+    id: input.id ?? id ?? createId(),
     scope: input.scope,
     projectId: input.scope === "project" ? input.projectId : undefined,
     directory,
@@ -127,4 +127,15 @@ export function forgetTrust(store: Store, directory: string): MutationResult {
 
 export function freshStore(): Store {
   return emptyStore()
+}
+
+function createId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
+
+  // getRandomValues also works over plain HTTP on the LAN.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
