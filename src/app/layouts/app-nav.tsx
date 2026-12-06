@@ -1,6 +1,7 @@
 import { AppNavLink } from "./app-nav-link"
 
 const LINKS = [
+  { to: "/chat", label: "Session" },
   { to: "/projects", label: "Projects" },
   { to: "/settings", label: "Settings" },
   { to: "/instructions", label: "Instructions" },

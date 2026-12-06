@@ -7,7 +7,7 @@ export function AppNavLink({
   to,
   label,
 }: {
-  to: "/projects" | "/settings" | "/instructions" | "/resources" | "/trust"
+  to: "/chat" | "/projects" | "/settings" | "/instructions" | "/resources" | "/trust"
   label: string
 }) {
   return (
