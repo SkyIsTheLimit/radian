@@ -5,49 +5,6 @@ import react from "eslint-plugin-react"
 import reactHooks from "eslint-plugin-react-hooks"
 import tseslint from "typescript-eslint"
 
-const sharedImportPatterns = [
-  {
-    group: ["@/components/**", "@/lib/**", "@/hooks/**", "@/utils/**"],
-    message: "Import shared code from @/shared.",
-  },
-  {
-    regex: String.raw`^(\.\./)+shared(/|$)`,
-    message: "Import shared code from @/shared.",
-  },
-]
-
-const routeImportPatterns = [
-  ...sharedImportPatterns,
-  {
-    regex: String.raw`^@/domains/[^/]+/features/[^/]+/.+`,
-    message: "Route files stay thin and only import a feature's public entry.",
-  },
-  {
-    regex: String.raw`^@/domains/[^/]+/(model|actions)(/|$)`,
-    message: "Route files stay thin and only import a feature's public entry.",
-  },
-  {
-    regex: String.raw`^@/shared(/|$)`,
-    message: "Route files stay thin and only import a feature's public entry.",
-  },
-  {
-    regex: String.raw`^(\.\./)+domains/[^/]+/features/[^/]+/.+`,
-    message: "Route files stay thin and only import a feature's public entry.",
-  },
-]
-
-const featureImportPatterns = [
-  ...sharedImportPatterns,
-  {
-    regex: String.raw`^@/domains/[^/]+/features/`,
-    message: "Features do not import each other's internals. Use a relative import inside the same feature.",
-  },
-  {
-    regex: String.raw`^\.\./(?!\.\./(model|actions)(/|$))`,
-    message: "Features do not import each other's internals.",
-  },
-]
-
 const element = (type, pattern, capture) => ({
   type,
   pattern,
@@ -129,24 +86,11 @@ export default tseslint.config(
           ],
         },
       ],
-      "no-restricted-imports": ["error", { patterns: sharedImportPatterns }],
       complexity: ["error", 20],
       "@tanstack/query/exhaustive-deps": "error",
       "@tanstack/query/stable-query-client": "error",
       "@tanstack/query/no-unstable-deps": "error",
       "@tanstack/router/create-route-property-order": "error",
-    },
-  },
-  {
-    files: ["src/app/routes/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: routeImportPatterns }],
-    },
-  },
-  {
-    files: ["src/domains/**/features/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: featureImportPatterns }],
     },
   },
   {
