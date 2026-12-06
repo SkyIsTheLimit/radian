@@ -1,15 +1,29 @@
-import { defineConfig } from 'vite'
+import path from "node:path"
+import tailwindcss from "@tailwindcss/vite"
+import { redact } from "@tanstack/redact/vite"
+import { tanstackStart } from "@tanstack/react-start/plugin/vite"
+import react from "@vitejs/plugin-react"
+import { defineConfig } from "vitest/config"
 
-import { tanstackStart } from '@tanstack/react-start/plugin/vite'
-import { redact } from '@tanstack/redact/vite'
-
-import viteReact from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-
-const config = defineConfig({
-  resolve: { tsconfigPaths: true },
+export default defineConfig({
   ssr: { noExternal: true },
-  plugins: [tailwindcss(), tanstackStart(), viteReact(), redact()],
+  plugins: [
+    tailwindcss(),
+    tanstackStart({
+      router: {
+        routesDirectory: "./app/routes",
+      },
+    }),
+    react(),
+    redact(),
+  ],
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "src"),
+    },
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+  },
 })
-
-export default config
