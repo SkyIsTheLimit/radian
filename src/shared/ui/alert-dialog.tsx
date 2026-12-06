@@ -56,9 +56,36 @@ function AlertDialogContent({
           className
         )}
         {...props}
+        onKeyDown={(event) => {
+          props.onKeyDown?.(event)
+          if (!event.defaultPrevented) keepTabInside(event)
+        }}
       />
     </AlertDialogPortal>
   )
+}
+
+function keepTabInside(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab") return
+  const dialog = event.currentTarget
+  const tabbables = [
+    ...dialog.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    ),
+  ].filter((element) => element.tabIndex >= 0)
+  if (tabbables.length === 0) {
+    event.preventDefault()
+    return
+  }
+  const first = tabbables[0]
+  const last = tabbables[tabbables.length - 1]
+  const active = document.activeElement
+  const leavingBackward = event.shiftKey && (active === first || active === dialog)
+  const leavingForward = !event.shiftKey && active === last
+  if (!leavingBackward && !leavingForward) return
+  event.preventDefault()
+  const next = leavingBackward ? last : first
+  next?.focus()
 }
 
 function AlertDialogHeader({
