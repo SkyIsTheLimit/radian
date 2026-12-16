@@ -31,7 +31,7 @@ export function OpenSession({ id }: { id: string }) {
     <>
       <MobileSessionHeader id={id} folderPath={snapshot.folderPath} />
       {messages.length || snapshot.isStreaming
-        ? <ConversationTranscript messages={messages} running={snapshot.isStreaming} />
+        ? <ConversationTranscript messages={messages} running={snapshot.isStreaming} failed={snapshot.runFailed} />
         : (
           <div className="flex flex-1 items-center justify-center px-6 pb-4 md:pt-8">
             <div className="text-center">

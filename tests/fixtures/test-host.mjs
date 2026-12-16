@@ -30,6 +30,11 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
     const message = request.messages.filter((m) => m.role === 'user').at(-1)
     const prompt = typeof message.content === 'string' ? message.content : message.content.map((p)=>p.text).join('')
     heard.push(prompt)
+    if (prompt === 'fail') {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: { message: 'Fixture refused this prompt.' } }))
+      return
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const send = (delta, finish_reason=null) => res.write('data: ' + JSON.stringify({
       id:'fixture', object:'chat.completion.chunk', created:1, model:'fixture',

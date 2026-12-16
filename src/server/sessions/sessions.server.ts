@@ -38,6 +38,17 @@ async function discover() {
   }))).flat().sort((left, right) => right.modified.valueOf() - left.modified.valueOf())
 }
 
+function runFailed(session: AgentSession | undefined) {
+  if (!session || latestRuns.get(session.sessionId)?.active) return false
+  const messages = session.messages
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]
+    if (message.role === 'assistant') return message.stopReason === 'error'
+    if (message.role === 'user') return false
+  }
+  return false
+}
+
 export async function listSessions() {
   const saved = await discover()
   const rows = saved.map((entry) => ({
@@ -47,12 +58,14 @@ export async function listSessions() {
     preview: entry.firstMessage.slice(0, 160),
     updatedAt: entry.modified.toISOString(),
     isStreaming: latestRuns.get(entry.id)?.active ?? false,
+    runFailed: runFailed(getLivePiSession(entry.id)),
   }))
   for (const row of rows) drafts.delete(row.id)
   for (const [id, draft] of drafts) {
     rows.push({
       id, ...draft, title: 'New session', preview: '',
       isStreaming: latestRuns.get(id)?.active ?? false,
+      runFailed: false,
     })
   }
   return rows.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
@@ -98,6 +111,7 @@ function snapshot(session: AgentSession) {
     folderPath: session.sessionManager.getCwd(),
     messagesJson: JSON.stringify(session.messages.filter((message) => message.role !== 'system')),
     isStreaming: run?.active ?? false,
+    runFailed: runFailed(session),
     runId: run?.active ? run.id : null,
   }
 }
@@ -116,6 +130,8 @@ export async function sendPrompt(id: string, prompt: string) {
   latestRuns.set(id, run)
 
   const unsubscribe = session.subscribe((event) => {
+    // Pi settles only after its steering/follow-up queues and pre-settle work drain.
+    if (event.type === 'agent_settled') run.active = false
     let json: string
     try {
       json = JSON.stringify(event)

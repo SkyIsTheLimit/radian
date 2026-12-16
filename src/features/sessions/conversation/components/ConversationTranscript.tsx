@@ -3,9 +3,10 @@ import {
   MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from '#/components/ui/message-scroller'
 import { ConversationMessage } from './ConversationMessage'
+import { RunFailed } from './RunFailed'
 import type { DisplayMessage } from './ConversationMessage'
 
-export function ConversationTranscript({ messages, running }: { messages: DisplayMessage[]; running: boolean }) {
+export function ConversationTranscript({ messages, running, failed }: { messages: DisplayMessage[]; running: boolean; failed: boolean }) {
   const lastPrompt = messages.reduce((index, message, position) => message.role === "user" ? position : index, -1)
   return (
     <MessageScrollerProvider>
@@ -20,6 +21,7 @@ export function ConversationTranscript({ messages, running }: { messages: Displa
               <ConversationMessage message={message} />
             </MessageScrollerItem>
           ))}
+          {failed && !running && <MessageScrollerItem><RunFailed /></MessageScrollerItem>}
           {running && (
             <MessageScrollerItem>
               <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
