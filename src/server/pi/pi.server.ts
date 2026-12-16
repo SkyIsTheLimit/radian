@@ -1,4 +1,4 @@
-import { basename, dirname, extname } from 'node:path'
+import { basename, dirname, extname, isAbsolute, relative } from 'node:path'
 import {
   createAgentSession, DefaultPackageManager, getAgentDir, hasTrustRequiringProjectResources,
   ProjectTrustStore, SessionManager, SettingsManager,
@@ -46,14 +46,36 @@ export async function inspectPiResources(cwd: string) {
   const resources = await new DefaultPackageManager({ cwd, agentDir, settingsManager })
     .resolve(() => Promise.resolve('skip'))
 
+  const loaders = [...liveSessions.values()]
+    .filter((session) => session.sessionManager.getCwd() === cwd)
+    .map((session) => session.resourceLoader)
+  const loadedExtensions = new Set(loaders.flatMap((loader) =>
+    loader.getExtensions().extensions.flatMap(({ path, resolvedPath }) => [path, resolvedPath])))
+  const loadedSkills = new Map(loaders.flatMap((loader) =>
+    loader.getSkills().skills.map((skill) => [skill.filePath, skill] as const)))
+  const loadedPrompts = new Map(loaders.flatMap((loader) =>
+    loader.getPrompts().prompts.map((prompt) => [prompt.filePath, prompt] as const)))
+
   function describe(kind: 'skills' | 'prompts' | 'extensions') {
     return resources[kind].flatMap(({ path, metadata }) => {
       if (metadata.scope === 'temporary') return []
       const scope = metadata.scope === 'project' ? 'project' as const : 'global' as const
-      const name = kind === 'skills' && basename(path) === 'SKILL.md'
+      const skill = kind === 'skills' ? loadedSkills.get(path) : undefined
+      const prompt = kind === 'prompts' ? loadedPrompts.get(path) : undefined
+      const loaded = Boolean(skill || prompt || (kind === 'extensions' && loadedExtensions.has(path)))
+      const name = skill?.name ?? prompt?.name ?? (kind === 'skills' && basename(path) === 'SKILL.md'
         ? basename(dirname(path))
-        : basename(path, extname(path))
-      return [{ name, scope, status: 'configured' as const }]
+        : basename(path, extname(path)))
+      const relativePath = relative(scope === 'project' ? cwd : agentDir, path)
+      const displayPath = !isAbsolute(path) ? basename(path)
+        : relativePath === '..' || relativePath.startsWith('../') || isAbsolute(relativePath)
+          ? basename(path)
+          : relativePath
+      return [{
+        name, scope, path: displayPath, status: loaded ? 'loaded' as const : 'configured' as const,
+        // Pi may derive a prompt description from its private body, so expose skill descriptions only.
+        ...(skill?.description && { description: skill.description }),
+      }]
     }).sort((left, right) => {
       if (left.scope !== right.scope) return left.scope === 'project' ? -1 : 1
       return left.name.localeCompare(right.name)
