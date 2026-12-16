@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import { listSessionModels, listSessions, openSession } from '#/server/sessions/sessions.functions'
+import { listGlobalModels, listSessionModels, listSessions, openSession } from '#/server/sessions/sessions.functions'
 
 export const sessionsQuery = queryOptions({
   queryKey: ['sessions'],
@@ -25,3 +25,7 @@ export function sessionModelsQuery(id: string) {
 }
 
 export type SessionModelCatalog = Awaited<ReturnType<typeof listSessionModels>>
+
+export const globalModelsQuery = queryOptions({
+  queryKey: ['global-models'], queryFn: () => listGlobalModels(),
+})

@@ -5,7 +5,7 @@ import { agentSettingsQuery } from '../queries'
 const categories = { skills: 'Skills', prompts: 'Prompts', extensions: 'Extensions' } as const
 const scopes = { project: 'Project', global: 'Global' } as const
 
-export function SettingsInventory({ folderPath }: { folderPath: string }) {
+export function SettingsInventory({ folderPath }: { folderPath?: string }) {
   const query = useQuery(agentSettingsQuery(folderPath))
   return (
     <Tabs defaultValue="skills" className="flex min-h-0 flex-1 flex-col">
@@ -19,7 +19,7 @@ export function SettingsInventory({ folderPath }: { folderPath: string }) {
           {query.isPending ? <p role="status" className="text-muted-foreground">Loading resources…</p>
             : query.isError ? <p role="alert" className="text-destructive">Could not inspect Pi resources.</p>
               : <div className="flex flex-col gap-4">
-                {(Object.keys(scopes) as Array<keyof typeof scopes>).map((scope) => {
+                {(folderPath ? ['project', 'global'] as const : ['global'] as const).map((scope) => {
                   const items = query.data[kind].filter((item) => item.scope === scope)
                   return (
                     <section key={scope}>

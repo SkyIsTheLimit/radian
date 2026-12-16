@@ -27,8 +27,8 @@ export const createFolder = createServerFn({ method: 'POST' })
 
 
 export const inspectAgentSettings = createServerFn({ method: 'GET' })
-  .validator((input: { folderPath: string }) => {
-    if (typeof input?.folderPath !== 'string') throw new Error('Invalid folder.')
-    return input
+  .validator((input: { folderPath?: string }) => {
+    if (input?.folderPath !== undefined && typeof input.folderPath !== 'string') throw new Error('Invalid folder.')
+    return input ?? {}
   })
   .handler(({ data }) => folders.inspectAgentSettings(data.folderPath))

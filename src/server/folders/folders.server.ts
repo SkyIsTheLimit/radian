@@ -58,6 +58,6 @@ export async function requireRegisteredFolder(path: string) {
 }
 
 
-export async function inspectAgentSettings(folderPath: string) {
-  return inspectPiResources(await requireRegisteredFolder(folderPath))
+export async function inspectAgentSettings(folderPath?: string) {
+  return inspectPiResources(folderPath === undefined ? undefined : await requireRegisteredFolder(folderPath))
 }

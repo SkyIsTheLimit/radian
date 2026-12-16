@@ -1,9 +1,10 @@
-import { basename, dirname, extname, isAbsolute, relative, sep } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import {
-  createAgentSession, DefaultPackageManager, getAgentDir, hasTrustRequiringProjectResources,
+  createAgentSession, DefaultPackageManager, getAgentDir, hasTrustRequiringProjectResources, ModelRuntime,
   ProjectTrustStore, SessionManager, SettingsManager,
 } from '@earendil-works/pi-coding-agent'
-import type { AgentSession } from '@earendil-works/pi-coding-agent'
+import type { AgentSession, CreateModelRuntimeOptions } from '@earendil-works/pi-coding-agent'
 
 const liveSessions = new Map<string, AgentSession>()
 
@@ -15,8 +16,8 @@ export function discoverPiSessions(folderPath: string) {
   return SessionManager.list(folderPath)
 }
 
-export function newPiSession(folderPath: string) {
-  return initPiSession(SessionManager.create(folderPath))
+export function newPiSession(folderPath: string, model?: { provider: string; modelId: string }) {
+  return initPiSession(SessionManager.create(folderPath), model)
 }
 
 export function resumePiSession(file: string, folderPath: string) {
@@ -25,7 +26,7 @@ export function resumePiSession(file: string, folderPath: string) {
   return initPiSession(manager)
 }
 
-async function initPiSession(sessionManager: SessionManager): Promise<AgentSession> {
+async function initPiSession(sessionManager: SessionManager, model?: { provider: string; modelId: string }): Promise<AgentSession> {
   const cwd = sessionManager.getCwd()
   const agentDir = getAgentDir()
   const settingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted: false })
@@ -34,20 +35,29 @@ async function initPiSession(sessionManager: SessionManager): Promise<AgentSessi
     ?? (!hasTrustRequiringProjectResources(cwd) || settingsManager.getDefaultProjectTrust() === 'always')
   settingsManager.setProjectTrusted(trusted)
   const { session } = await createAgentSession({ cwd, settingsManager, sessionManager })
+  if (model) {
+    try {
+      await selectPiModel(session, model.provider, model.modelId)
+    } catch (error) {
+      session.dispose()
+      throw error
+    }
+  }
   liveSessions.set(session.sessionId, session)
   return session
 }
 
 
-export async function inspectPiResources(cwd: string) {
+export async function inspectPiResources(folderPath?: string) {
   const agentDir = getAgentDir()
+  const cwd = folderPath ?? agentDir
   // This resolver enumerates candidates only. It cannot grant trust, import extensions, or install missing packages.
-  const settingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted: true })
+  const settingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted: !!folderPath })
   const resources = await new DefaultPackageManager({ cwd, agentDir, settingsManager })
     .resolve(() => Promise.resolve('skip'))
 
   const loaders = [...liveSessions.values()]
-    .filter((session) => session.sessionManager.getCwd() === cwd)
+    .filter((session) => session.sessionManager.getCwd() === folderPath)
     .map((session) => session.resourceLoader)
   const loadedExtensions = new Set(loaders.flatMap((loader) =>
     loader.getExtensions().extensions.flatMap(({ path, resolvedPath }) => [path, resolvedPath])))
@@ -92,13 +102,54 @@ function modelOptions(session: AgentSession) {
     : available
 }
 
-export function listPiModels(session: AgentSession) {
+function modelCatalog(runtime: ModelRuntime, models: ReturnType<ModelRuntime['getAvailableSnapshot']>,
+  current?: { provider: string; id: string },
+) {
   return {
-    models: modelOptions(session).map(({ provider, id, name }) => ({
-      provider, id, name, providerLabel: session.modelRuntime.getProvider(provider)?.name ?? provider,
+    models: models.map(({ provider, id, name }) => ({
+      provider, id, name, providerLabel: runtime.getProvider(provider)?.name ?? provider,
     })),
-    current: session.model ? { provider: session.model.provider, id: session.model.id } : null,
+    current: current ? { provider: current.provider, id: current.id } : null,
   }
+}
+
+type CredentialStore = NonNullable<CreateModelRuntimeOptions['credentials']>
+type Credential = NonNullable<Awaited<ReturnType<CredentialStore['read']>>>
+
+async function readOnlyPiCredentials(agentDir: string): Promise<CredentialStore> {
+  const content = await readFile(join(agentDir, 'auth.json'), 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return '{}'
+    throw new Error('Could not read Pi credential metadata.')
+  })
+  let credentials: Map<string, Credential>
+  try {
+    credentials = new Map(Object.entries<Credential>(JSON.parse(content.replace(/^\uFEFF/, '')))
+      .filter(([, entry]) => entry?.type === 'api_key' || entry?.type === 'oauth'))
+  } catch {
+    throw new Error('Could not read Pi credential metadata.')
+  }
+  return {
+    read: (providerId) => Promise.resolve(credentials.get(providerId)),
+    list: () => Promise.resolve([...credentials].map(([providerId, credential]) => ({ providerId, type: credential.type }))),
+    modify: () => Promise.reject(new Error('Global model inspection is read-only.')),
+    delete: () => Promise.reject(new Error('Global model inspection is read-only.')),
+  }
+}
+
+export async function listGlobalPiModels() {
+  const agentDir = getAgentDir()
+  const settings = SettingsManager.create(agentDir, agentDir, { projectTrusted: false })
+  const runtime = await ModelRuntime.create({
+    allowModelNetwork: false,
+    credentials: await readOnlyPiCredentials(agentDir),
+  })
+  const models = runtime.getAvailableSnapshot()
+  const current = models.find((model) => model.provider === settings.getDefaultProvider() && model.id === settings.getDefaultModel())
+  return modelCatalog(runtime, models, current)
+}
+
+export function listPiModels(session: AgentSession) {
+  return modelCatalog(session.modelRuntime, modelOptions(session), session.model)
 }
 
 export async function selectPiModel(session: AgentSession, provider: string, modelId: string) {

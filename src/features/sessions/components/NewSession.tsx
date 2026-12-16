@@ -1,8 +1,16 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { AgentSettings } from '#/features/settings/components/AgentSettings'
+import { globalModelsQuery } from '../queries'
+import { ModelSelector } from './ModelSelector'
 import { Composer } from '../conversation/components/Composer'
 import { MobileSessionHeader } from './MobileSessionHeader'
 import { SessionFolderPicker } from './SessionFolderPicker'
 
 export function NewSession() {
+  const query = useQuery(globalModelsQuery)
+  const [model, setModel] = useState<{ provider: string; id: string }>()
+  const catalog = query.data && { ...query.data, current: model ?? query.data.current }
   return (
     <>
       <MobileSessionHeader />
@@ -14,7 +22,17 @@ export function NewSession() {
       </div>
       <Composer
         draft="" onDraftChange={() => {}} onSend={() => {}}
-        readOnly folder={<SessionFolderPicker />}
+        readOnly folder={<SessionFolderPicker model={model && { provider: model.provider, modelId: model.id }} />}
+        tools={<>
+          <ModelSelector
+            catalog={catalog} loading={query.isPending} error={query.isError ? 'Could not load Pi models.' : undefined}
+            onSelect={(choice, close) => {
+              setModel({ provider: choice.provider, id: choice.id })
+              close()
+            }}
+          />
+          <AgentSettings />
+        </>}
       />
     </>
   )

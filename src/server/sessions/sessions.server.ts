@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
-import { discoverPiSessions, getLivePiSession, listPiModels, newPiSession, resumePiSession, selectPiModel } from '../pi/pi.server'
+import { discoverPiSessions, getLivePiSession, listGlobalPiModels, listPiModels, newPiSession, resumePiSession, selectPiModel } from '../pi/pi.server'
 
 const opening = new Map<string, Promise<AgentSession>>()
 const drafts = new Map<string, { folderPath: string; updatedAt: string }>()
@@ -71,9 +71,9 @@ export async function listSessions() {
   return rows.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
 }
 
-export async function createSession(folderPath: string) {
+export async function createSession(folderPath: string, model?: { provider: string; modelId: string }) {
   const cwd = await requireRegisteredFolder(folderPath)
-  const session = await newPiSession(cwd)
+  const session = await newPiSession(cwd, model)
   drafts.set(session.sessionId, { folderPath: cwd, updatedAt: new Date().toISOString() })
   return snapshot(session)
 }
@@ -184,4 +184,8 @@ export async function listSessionModels(id: string) {
 
 export async function selectSessionModel(id: string, provider: string, modelId: string) {
   return selectPiModel(await resolveSession(id), provider, modelId)
+}
+
+export function listGlobalModels() {
+  return listGlobalPiModels()
 }

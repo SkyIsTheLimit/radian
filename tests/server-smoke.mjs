@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { createTestHost } from './fixtures/test-host.mjs'
@@ -75,6 +75,15 @@ try {
   assert.deepEqual(resources.skills, [{ name:'example', scope:'project', path:'.pi/skills/example/SKILL.md', status:'configured' }])
   assert.deepEqual(resources.prompts, [{ name:'global-example', scope:'global', path:'prompts/global-example.md', status:'configured' }])
   assert(!JSON.stringify(resources).includes('PRIVATE'))
+  const globals = await action('settings')
+  assert.deepEqual(globals.skills, [])
+  assert(globals.extensions.every((item) => item.scope === 'global'))
+  const globalCatalog = await action('globalModels')
+  assert.deepEqual(globalCatalog.current, { provider:'fixture', id:'fixture' })
+  assert(globalCatalog.models.some((model) => model.id === 'alternate'))
+  assert(!JSON.stringify(globalCatalog).includes('test-not-a-secret'))
+  await assert.rejects(access(join(agent, 'auth.json')), { code:'ENOENT' })
+  assert.deepEqual(await action('list'), [])
   const created=await action('create',{path:project})
   const examined = await action('settings', { path:project })
   assert.equal(examined.extensions.find((item) => item.scope === 'global').status, 'loaded')
@@ -158,6 +167,8 @@ try {
   database.close()
   const reopened=await action('open',{id})
   assert.deepEqual((await action('models', { id })).current, { provider:'fixture', id:'alternate' })
+  const stagedDraft = await action('create', { path:project, model:{ provider:'fixture', modelId:'alternate' } })
+  assert.deepEqual((await action('models', { id:stagedDraft.id })).current, { provider:'fixture', id:'alternate' })
   const newDraft = await action('create', { path:project })
   assert.deepEqual((await action('models', { id:newDraft.id })).current, { provider:'fixture', id:'fixture' })
   assert.equal(reopened.id,id)
