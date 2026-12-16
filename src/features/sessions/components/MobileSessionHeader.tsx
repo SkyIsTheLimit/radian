@@ -5,14 +5,14 @@ import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { sessionsQuery } from '../queries'
 
-export function MobileSessionHeader({ id, folderPath }: { id?: string; folderPath?: string }) {
+export function MobileSessionHeader({ id, folderPath, title }: { id?: string; folderPath?: string; title?: string }) {
   const sessions = useQuery(sessionsQuery).data ?? []
   const active = sessions.find((session) => session.id === id)
   return (
     <header className="flex items-center gap-2 px-6 pt-[max(1rem,env(safe-area-inset-top))] md:hidden">
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button type="button" variant="outline" className="h-11 min-w-0 flex-1 justify-between rounded-lg bg-card px-3" />}>
-          <span className="truncate">{active?.title ?? 'New session'}</span>
+          <span className="truncate">{title ?? active?.title ?? 'New session'}</span>
           <RadianIcon name="switch" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-60">

@@ -10,9 +10,10 @@
     "generate-routes": "vite build",
     "build": "vite build",
     "preview": "vite preview",
-    "test:server": "node tests/server-smoke.mjs",
+    "test:server": "node tests/server-smoke.mjs && node tests/branches-server.mjs",
     "lint": "eslint .",
-    "test:web": "node tests/browser-smoke.mjs"
+    "test:web": "node tests/browser-smoke.mjs",
+    "test:branches": "node tests/branches-browser.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
