@@ -122,6 +122,7 @@ function snapshot(session: AgentSession) {
     runFailed: runFailed(session),
     runId: run?.active ? run.id : null,
     pendingInput: pendingPiInputs(session),
+    canFollowUp: !!run?.active && !run.stopping && session.isStreaming,
   }
 }
 
@@ -129,13 +130,17 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
   const images = validatePromptImages(attachments)
   if (!prompt.trim() && !images.length) throw new Error('Enter a prompt.')
   const session = await resolveSession(id)
-  const current = latestRuns.get(id)
+  let current = latestRuns.get(id)
+  if (current && !current.active) {
+    await current.finished
+    current = latestRuns.get(id)
+  }
   if (images.length) {
     if (current?.active || session.isStreaming) throw new Error('Send images once Pi finishes the current reply.')
     if (!session.model?.input.includes('image')) throw new Error('Choose a model that supports images.')
   }
   if (current?.active) {
-    if (!session.isStreaming || pendingPiInputs(session).length) {
+    if (!session.isStreaming || current.stopping) {
       throw new Error('Answer or stop the current request before sending another prompt.')
     }
     await session.prompt(prompt, { streamingBehavior: 'followUp' })
@@ -173,9 +178,9 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
   return new Promise<{ accepted: true; runId: string | null }>((resolve, reject) => {
     run.finished = (async () => {
       try {
-        await bindPiInput(session, (request) => {
+        await bindPiInput(session, run.id, (request) => {
           if (!run.active || run.stopping) {
-            cancelPiInputs(session)
+            cancelPiInputs(session, run.id)
             return
           }
           publish(request)
@@ -183,13 +188,14 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
         })
         if (!run.stopping) await session.prompt(prompt, {
           streamingBehavior: 'followUp',
+          ...(images.length ? { images } : {}),
           preflightResult: (disposition) => resolve({ accepted: true, runId: disposition === 'started' ? run.id : null }),
         })
         resolve({ accepted: true, runId: null })
       } catch (error) {
         reject(error)
       } finally {
-        cancelPiInputs(session)
+        cancelPiInputs(session, run.id)
         settle()
       }
     })()
@@ -199,12 +205,13 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
 export async function stopRun(id: string) {
   const session = await resolveSession(id)
   const run = latestRuns.get(id)
-  if (run) run.stopping = true
+  if (!run?.active) return { pending: [] }
+  run.stopping = true
   const pending = session.clearQueue()
   const abort = session.abort()
-  cancelPiInputs(session)
+  cancelPiInputs(session, run.id)
   await abort
-  await run?.finished
+  await run.finished
   return { pending: [...pending.steering, ...pending.followUp] }
 }
 

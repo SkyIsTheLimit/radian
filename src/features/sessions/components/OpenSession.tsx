@@ -59,7 +59,7 @@ export function OpenSession({ id }: { id: string }) {
           </div>
         )}
       <Composer
-        draft={draft} onDraftChange={setDraft} running={snapshot.isStreaming} disabled={send.isPending || stop.isPending || snapshot.pendingInput.length > 0}
+        draft={draft} onDraftChange={setDraft} running={snapshot.isStreaming} disabled={send.isPending || stop.isPending || (snapshot.pendingInput.length > 0 && !snapshot.canFollowUp)}
         onSend={() => {
           if (snapshot.isStreaming && images.length) return
           const text = draft

@@ -221,7 +221,11 @@ try {
   const toolRun = await action('send', { id, prompt: 'tool-input' })
   const permission = (await events(toolRun.runId, 'extension_ui_request')).at(-1)[1]
   assert.equal(permission.title, 'Read the fixture?')
-  await action('stop', { id })
+  assert.equal((await action('open', { id })).canFollowUp, true)
+  const queuedDuringInput = await action('send', { id, prompt: 'queued-during-input' })
+  assert.equal(queuedDuringInput.runId, toolRun.runId)
+  assert.deepEqual(await action('stop', { id }), { pending: ['queued-during-input'] })
+  assert(!heard.includes('queued-during-input'))
   const stoppedToolRun = await action('open', { id })
   assert.deepEqual(stoppedToolRun.pendingInput, [])
   assert(!stoppedToolRun.messagesJson.includes('The unapproved fixture must not be read.'))

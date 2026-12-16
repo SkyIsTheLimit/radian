@@ -4,10 +4,11 @@ import type { AgentSession, ExtensionUIContext, ExtensionUIDialogOptions, RpcExt
 type Method = 'select' | 'confirm' | 'input' | 'editor'
 export type PiInput = Extract<RpcExtensionUIRequest, { method: Method }>
 type Request = { [K in Method]: Omit<Extract<PiInput, { method: K }>, 'type' | 'id'> }[Method]
-type Pending = { request: PiInput; complete: (response: RpcExtensionUIResponse) => void }
+type Pending = { runId: string; request: PiInput; complete: (response: RpcExtensionUIResponse) => void }
 
 interface Bridge {
   pending: Map<string, Pending>
+  runId: string
   publish: (request: PiInput) => void
   binding: Promise<void>
 }
@@ -19,8 +20,12 @@ export function pendingPiInputs(session: AgentSession | undefined): PiInput[] {
   return bridge ? Array.from(bridge.pending.values(), ({ request }) => request) : []
 }
 
-export function cancelPiInputs(session: AgentSession) {
-  for (const { id } of pendingPiInputs(session)) respondToPiInput(session, { type: 'extension_ui_response', id, cancelled: true })
+export function cancelPiInputs(session: AgentSession, runId: string) {
+  const pending = bridges.get(session)?.pending
+  if (!pending) return
+  for (const [id, entry] of pending) {
+    if (entry.runId === runId) entry.complete({ type: 'extension_ui_response', id, cancelled: true })
+  }
 }
 
 export function respondToPiInput(session: AgentSession, response: RpcExtensionUIResponse) {
@@ -37,14 +42,15 @@ export function respondToPiInput(session: AgentSession, response: RpcExtensionUI
   return true
 }
 
-export function bindPiInput(session: AgentSession, publish: Bridge['publish']) {
+export function bindPiInput(session: AgentSession, runId: string, publish: Bridge['publish']) {
   const current = bridges.get(session)
   if (current) {
+    current.runId = runId
     current.publish = publish
     return current.binding
   }
   const pending = new Map<string, Pending>()
-  const bridge: Bridge = { pending, publish, binding: Promise.resolve() }
+  const bridge: Bridge = { pending, runId, publish, binding: Promise.resolve() }
   bridges.set(session, bridge)
 
   function ask<T>(request: Request, opts: ExtensionUIDialogOptions | undefined, fallback: T, read: (response: RpcExtensionUIResponse) => T) {
@@ -64,7 +70,7 @@ export function bindPiInput(session: AgentSession, publish: Bridge['publish']) {
         resolve('cancelled' in response ? fallback : read(response))
       }
       opts?.signal?.addEventListener('abort', cancel, { once: true })
-      pending.set(id, { request: body, complete })
+      pending.set(id, { runId: bridge.runId, request: body, complete })
       bridge.publish(body)
     })
   }
@@ -79,7 +85,7 @@ export function bindPiInput(session: AgentSession, publish: Bridge['publish']) {
     editor: (title, prefill) => ask({ method: 'editor', title, prefill }, undefined, undefined, value),
   }
   bridge.binding = session.bindExtensions({ uiContext, mode: 'rpc' }).catch((error: unknown) => {
-    cancelPiInputs(session)
+    cancelPiInputs(session, runId)
     bridges.delete(session)
     throw error
   })
