@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { RadianIcon } from '#/components/RadianIcon'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import type { Folder } from '#/features/folders/queries'
-import { sessionStatus } from '../session-status'
+import { SessionStatusIndicator } from './SessionStatusIndicator'
 import type { SessionRow } from '../queries'
 
 export function FolderSessions({ folder, sessions }: { folder: Folder; sessions: SessionRow[] }) {
@@ -22,7 +22,7 @@ export function FolderSessions({ folder, sessions }: { folder: Folder; sessions:
             activeProps={{ className: 'bg-background text-foreground', 'aria-current': 'page' }}
             className="group/trigger flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-background hover:text-foreground"
           >
-            {sessionStatus(session) === 'Running' && <RadianIcon name="running" />}
+            <SessionStatusIndicator session={session} sidebar />
             <span className="truncate">{session.title}</span>
           </Link>
         ))}

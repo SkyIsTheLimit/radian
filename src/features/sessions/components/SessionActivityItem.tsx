@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { RadianIcon } from '#/components/RadianIcon'
 import { formatSessionTime } from '../format-session-time'
-import { sessionStatus } from '../session-status'
+import { SessionStatusIndicator } from './SessionStatusIndicator'
 import type { SessionRow } from '../queries'
 
 export function SessionActivityItem({ session }: { session: SessionRow }) {
@@ -13,7 +13,7 @@ export function SessionActivityItem({ session }: { session: SessionRow }) {
       className="flex min-w-0 flex-col gap-1.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-2 text-[15px] font-semibold leading-5">
-        {sessionStatus(session) === 'Running' && <RadianIcon name="running" />}
+        <SessionStatusIndicator session={session} />
         <span className="truncate">{session.title}</span>
       </span>
       {session.preview && <span className="truncate text-sm text-muted-foreground">{session.preview}</span>}

@@ -85,10 +85,27 @@ try {
   await desktop.getByRole('button',{name:'Stop',exact:true}).click()
   await desktop.waitForFunction(()=>globalThis.document.querySelector('textarea').value==='queued')
   await desktop.getByRole('button',{name:'Send prompt',exact:true}).waitFor()
+  assert.equal(await desktop.getByRole('alert').filter({ hasText: 'Run failed' }).count(), 0)
   await desktop.getByRole('textbox',{name:'Prompt'}).fill('next')
   await desktop.getByRole('button',{name:'Send prompt',exact:true}).click()
   await desktop.getByText('Hello next',{exact:true}).waitFor()
   assert.deepEqual(heard,['one','hold','next'])
+
+  await desktop.getByRole('textbox', { name: 'Prompt' }).fill('fail')
+  await desktop.getByRole('button', { name: 'Send prompt', exact: true }).click()
+  await desktop.getByRole('alert').filter({ hasText: 'Run failed' }).waitFor()
+  await desktop.locator('nav').getByText('Run failed', { exact: true }).waitFor()
+  await phone.reload()
+  await phone.getByRole('alert').filter({ hasText: 'Run failed' }).waitFor()
+  if (output) {
+    await desktop.screenshot({ animations: 'disabled', path: join(output, 'failed-desktop.png') })
+    await phone.screenshot({ animations: 'disabled', path: join(output, 'failed-mobile.png') })
+  }
+  await desktop.getByRole('textbox', { name: 'Prompt' }).fill('recover')
+  await desktop.getByRole('button', { name: 'Send prompt', exact: true }).click()
+  await desktop.getByText('Hello recover', { exact: true }).waitFor()
+  assert.equal(await desktop.getByRole('alert').filter({ hasText: 'Run failed' }).count(), 0)
+  assert.deepEqual(heard, ['one', 'hold', 'next', 'fail', 'recover'])
 
   await desktop.getByRole('button',{name:'New session',exact:true}).click()
   await desktop.waitForURL((url)=>url.href!==sessionUrl && /sessions\/(?!new)[a-z0-9-]+$/.test(url.pathname))
