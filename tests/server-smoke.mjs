@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { createTestHost } from './fixtures/test-host.mjs'
 
 const host = await createTestHost({ testRoute: true })
-const { addr, home, project, heard, boot, shutdown, waitFor } = host
+const { addr, home, project, agent, heard, boot, shutdown, waitFor } = host
 
 const url= addr+'/api/radian-fixture'
 async function action(action, data={}, expectedStatus=200) {
@@ -57,7 +58,37 @@ try {
   const folder=await action('register',{path:project})
   await action('register',{path:project})
   assert.deepEqual(await action('folders'),[folder])
+  await mkdir(join(project,'.pi/extensions'), { recursive: true })
+  await mkdir(join(project,'.pi/skills/example'), { recursive: true })
+  await mkdir(join(agent,'extensions'), { recursive: true })
+  await writeFile(join(agent,'extensions/global-example.ts'), 'export default function () {}')
+  await mkdir(join(agent,'prompts'), { recursive: true })
+  await writeFile(join(project,'.pi/extensions/project-example.ts'), 'throw new Error("Inspection must not execute this")')
+  await writeFile(join(project,'.pi/skills/example/SKILL.md'), '---\nname: example\ndescription: fixture\n---\nPRIVATE-SKILL-CONTENTS')
+  await writeFile(join(agent,'prompts/global-example.md'), 'PRIVATE-PROMPT-CONTENTS')
+  await action('settings', { path: home }, 400)
+  const resources = await action('settings', { path: project })
+  assert.deepEqual(resources.extensions, [
+    { name:'project-example', scope:'project', path:'.pi/extensions/project-example.ts', status:'configured' },
+    { name:'global-example', scope:'global', path:'extensions/global-example.ts', status:'configured' },
+  ])
+  assert.deepEqual(resources.skills, [{ name:'example', scope:'project', path:'.pi/skills/example/SKILL.md', status:'configured' }])
+  assert.deepEqual(resources.prompts, [{ name:'global-example', scope:'global', path:'prompts/global-example.md', status:'configured' }])
+  assert(!JSON.stringify(resources).includes('PRIVATE'))
+  const globals = await action('settings')
+  assert.deepEqual(globals.skills, [])
+  assert(globals.extensions.every((item) => item.scope === 'global'))
+  const globalCatalog = await action('globalModels')
+  assert.deepEqual(globalCatalog.current, { provider:'fixture', id:'fixture' })
+  assert(globalCatalog.models.some((model) => model.id === 'alternate'))
+  assert(!JSON.stringify(globalCatalog).includes('test-not-a-secret'))
+  await assert.rejects(access(join(agent, 'auth.json')), { code:'ENOENT' })
+  assert.deepEqual(await action('list'), [])
   const created=await action('create',{path:project})
+  const examined = await action('settings', { path:project })
+  assert.equal(examined.extensions.find((item) => item.scope === 'global').status, 'loaded')
+  assert.equal(examined.extensions.find((item) => item.scope === 'project').status, 'configured')
+  assert(!JSON.stringify(examined).includes('PRIVATE'))
   assert.equal(created.folderPath,project)
   assert.deepEqual(JSON.parse(created.messagesJson),[])
   const draftRows = await action('list')
@@ -65,6 +96,13 @@ try {
   assert.equal(draftRows[0].id, created.id)
   assert.equal(draftRows[0].folderPath, project)
   const id=created.id
+  const models = await action('models', { id })
+  assert.deepEqual(models.current, { provider:'fixture', id:'fixture' })
+  assert(models.models.some((model) => model.provider === 'fixture' && model.id === 'alternate'))
+  assert(!JSON.stringify(models).includes('test-not-a-secret'))
+  await action('selectModel', { id, provider:'fixture', modelId:'missing' }, 400)
+  const selected = await action('selectModel', { id, provider:'fixture', modelId:'alternate' })
+  assert.deepEqual(selected.current, { provider:'fixture', id:'alternate' })
   const first=await action('send',{id,prompt:'one'})
   assert.notEqual(first.runId,id)
   const partial=await events(first.runId,'message_update')
@@ -85,12 +123,17 @@ try {
 
   const current=await action('send',{id,prompt:'hold'})
   await events(current.runId,'message_update')
+  assert.equal((await action('open', { id })).isStreaming, true)
+  const switchedDuringRun = await action('selectModel', { id, provider:'fixture', modelId:'fixture' })
+  assert.deepEqual(switchedDuringRun.current, { provider:'fixture', id:'fixture' })
   const queued=await action('send',{id,prompt:'queued'})
   assert.equal(queued.runId,current.runId)
   const stopped=await action('stop',{id})
   assert.deepEqual(stopped.pending,['queued'])
   await waitFor(async()=>!(await action('open',{id})).isStreaming)
   assert.equal((await action('open', { id })).runFailed, false)
+  assert.deepEqual((await action('models', { id })).current, { provider:'fixture', id:'fixture' })
+  await action('selectModel', { id, provider:'fixture', modelId:'alternate' })
   const replacement=await action('send',{id,prompt:'next'})
   assert.notEqual(replacement.runId,current.runId)
   await events(replacement.runId,'agent_settled')
@@ -123,6 +166,11 @@ try {
   assert.equal(database.prepare('SELECT path FROM folders').get().path, project)
   database.close()
   const reopened=await action('open',{id})
+  assert.deepEqual((await action('models', { id })).current, { provider:'fixture', id:'alternate' })
+  const stagedDraft = await action('create', { path:project, model:{ provider:'fixture', modelId:'alternate' } })
+  assert.deepEqual((await action('models', { id:stagedDraft.id })).current, { provider:'fixture', id:'alternate' })
+  const newDraft = await action('create', { path:project })
+  assert.deepEqual((await action('models', { id:newDraft.id })).current, { provider:'fixture', id:'fixture' })
   assert.equal(reopened.id,id)
   assert.equal(reopened.folderPath,project)
   assert.equal(reopened.runFailed, true)

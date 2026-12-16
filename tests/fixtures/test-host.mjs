@@ -50,7 +50,7 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   provider.listen(0,'127.0.0.1')
   await once(provider,'listening')
   const baseUrl='http://127.0.0.1:'+provider.address().port+'/v1'
-  await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture'}]} }}))
+  await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture'},{id:'alternate'}]} }}))
   await writeFile(join(agent,'settings.json'),JSON.stringify({ defaultProvider:'fixture', defaultModel:'fixture' }))
 
   const portProbe = createServer()
@@ -90,7 +90,7 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
     throw new Error('Timed out')
   }
   return {
-    addr, home, project, heard, boot, shutdown, waitFor,
+    addr, home, project, agent, heard, boot, shutdown, waitFor,
     get logs() { return logs },
     async dispose() {
       await shutdown()

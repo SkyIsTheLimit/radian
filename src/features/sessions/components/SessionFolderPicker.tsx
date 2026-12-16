@@ -3,8 +3,8 @@ import { AddFolder } from '#/features/folders/components/add-folder'
 import { FolderSwitcher } from '#/features/folders/components/folder-switcher'
 import { useCreateSession } from '../mutations'
 
-export function SessionFolderPicker({ activePath }: { activePath?: string }) {
-  const create = useCreateSession()
+export function SessionFolderPicker({ activePath, model }: { activePath?: string; model?: { provider: string; modelId: string } }) {
+  const create = useCreateSession(model)
   const navigate = useNavigate()
 
   function select(path: string) {

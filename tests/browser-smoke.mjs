@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createTestHost } from './fixtures/test-host.mjs'
 
 const host = await createTestHost({ holdMs: 2600, responseMs: 1000 })
-const { addr, heard, boot, waitFor } = host
+const { addr, heard, project, agent, boot, waitFor } = host
 
 const output = process.env.RADIAN_CAPTURE_DIR
 if (output) await mkdir(output, { recursive: true })
 let browser
 try {
+  await mkdir(join(project, '.pi/skills/example'), { recursive:true })
+  await mkdir(join(agent, 'prompts'), { recursive:true })
+  await mkdir(join(agent, 'extensions'), { recursive:true })
+  await writeFile(join(project, '.pi/skills/example/SKILL.md'), '---\nname: example\ndescription: Sample skill\n---\n')
+  await writeFile(join(agent, 'prompts/example-prompt.md'), 'Private prompt body')
+  await writeFile(join(agent, 'extensions/example-extension.ts'), 'export default function () {}')
   await boot()
   browser = await chromium.launch({
     headless: true,
@@ -58,10 +64,33 @@ try {
   await desktop.getByRole('button',{name:'New session',exact:true}).click()
   await desktop.getByText('Select a folder below to start a session.').waitFor()
   if (output) await desktop.screenshot({animations:"disabled",path:join(output,'new-desktop.png')})
+  const folderlessChoice = async (page, surface) => {
+    await page.getByRole('button', { name:'Choose model' }).getByText('fixture', { exact:true }).waitFor()
+    await page.getByRole('button', { name:'Choose model' }).click()
+    const picker = page.locator(surface === 'desktop' ? '[data-slot=popover-content]' : '[data-slot=sheet-content]')
+    await picker.getByRole('textbox', { name:'Search models' }).fill('alternate')
+    await picker.getByRole('button', { name:'alternate', exact:true }).click()
+    await picker.waitFor({ state:'hidden' })
+    assert.equal(await page.getByRole('button', { name:'Choose model' }).innerText(), 'alternate')
+    await page.getByRole('button', { name:'Settings', exact:true }).click()
+    const settings = page.getByRole('dialog', { name:'Settings' })
+    await settings.getByRole('heading', { name:'Global', exact:true }).waitFor()
+    assert.deepEqual(await settings.getByRole('heading', { level:3 }).allTextContents(), ['Global'])
+    assert.equal(await settings.getByText('project', { exact:true }).count(), 0)
+    await settings.getByRole('tab', { name:'Prompts' }).click()
+    await settings.getByText('/example-prompt', { exact:true }).waitFor()
+    if (output) await page.screenshot({animations:'disabled',path:join(output,`folderless-settings-${surface}.png`)})
+    await page.keyboard.press('Escape')
+    await settings.waitFor({ state:'hidden' })
+  }
+  await folderlessChoice(desktop, 'desktop')
+  await phone.goto(addr + '/sessions/new')
+  await folderlessChoice(phone, 'mobile')
   await desktop.getByRole('button',{name:'Select a folder',exact:true}).click()
   await desktop.getByRole('button',{name:/^project/}).last().click()
   await desktop.waitForURL(/sessions\/(?!new)[a-z0-9-]+$/)
   const sessionUrl=desktop.url()
+  await desktop.getByRole('button', { name:'Choose model' }).getByText('alternate', { exact:true }).waitFor()
   await desktop.locator('nav').getByRole('link',{name:'New session',exact:true}).waitFor()
   await desktop.getByRole('textbox',{name:'Prompt'}).fill('one')
   await desktop.getByRole('button',{name:'Send prompt'}).click()
@@ -74,6 +103,40 @@ try {
   assert.deepEqual(heard,['one'])
   if (output) await desktop.screenshot({animations:"disabled",path:join(output,'session-desktop.png')})
   if (output) await phone.screenshot({animations:"disabled",path:join(output,'session-mobile.png')})
+
+  for (const [page, surface] of [[desktop,'desktop'], [phone,'mobile']]) {
+    await page.getByRole('button', { name:'Choose model' }).click()
+    const model = page.locator(surface === 'desktop' ? '[data-slot=popover-content]' : '[data-slot=sheet-content]')
+    await model.getByRole('button', { name:'fixture', exact:true }).waitFor()
+    if (output) await model.evaluate((node) => Promise.allSettled(node.getAnimations().map((animation) => animation.finished)))
+    if (output) await page.screenshot({ animations:'disabled', path:join(output, `models-providers-${surface}.png`) })
+    await model.getByRole('button', { name:'fixture', exact:true }).click()
+    await model.getByRole('button', { name:'Back to providers' }).click()
+    const search = model.getByRole('textbox', { name:'Search models' })
+    await search.fill('alternate')
+    await model.getByRole('button', { name:'alternate', exact:true }).waitFor()
+    if (output) await page.screenshot({ animations:'disabled', path:join(output, `models-search-${surface}.png`) })
+    await model.getByRole('button', { name:'Clear search' }).click()
+    await search.fill('alternate')
+    await model.getByRole('button', { name:'alternate', exact:true }).click()
+    await model.waitFor({ state:'hidden' })
+    assert.equal(await page.getByRole('button', { name:'Choose model' }).innerText(), 'alternate')
+
+    await page.getByRole('button', { name:'Settings', exact:true }).click()
+    const settings = page.getByRole('dialog', { name:'Settings' })
+    await settings.getByText('example', { exact:true }).waitFor()
+    assert.deepEqual((await settings.getByRole('heading', { level:3 }).allTextContents()), ['Project','Global'])
+    if (output) await page.screenshot({ animations:'disabled', path:join(output, `settings-skills-${surface}.png`) })
+    await settings.getByRole('tab',{ name:'Prompts' }).click()
+    await settings.getByText('/example-prompt', { exact:true }).waitFor()
+    assert.equal(await settings.getByText('Private prompt body').count(), 0)
+    await settings.getByRole('tab',{ name:'Extensions' }).click()
+    await settings.getByText('example-extension', { exact:true }).waitFor()
+    await settings.getByText('Loaded', { exact:true }).waitFor()
+    if (output) await page.screenshot({ animations:'disabled', path:join(output, `settings-extensions-${surface}.png`) })
+    await page.keyboard.press('Escape')
+    await settings.waitFor({ state:'hidden' })
+  }
 
   await desktop.getByRole('textbox',{name:'Prompt'}).fill('hold')
   await desktop.getByRole('button',{name:'Send prompt'}).click()
@@ -111,6 +174,12 @@ try {
   await desktop.waitForURL((url)=>url.href!==sessionUrl && /sessions\/(?!new)[a-z0-9-]+$/.test(url.pathname))
   await desktop.getByText('What would you like to work on?').waitFor()
   await desktop.locator('nav').getByRole('link',{name:'New session',exact:true}).waitFor()
+  await phone.goto(addr + '/sessions/new')
+  await folderlessChoice(phone, 'mobile')
+  await phone.getByRole('button', { name:'Select a folder', exact:true }).click()
+  await phone.getByRole('button', { name:/^project/ }).last().click()
+  await phone.waitForURL(/sessions\/(?!new)[a-z0-9-]+$/)
+  await phone.getByRole('button', { name:'Choose model' }).getByText('alternate', { exact:true }).waitFor()
   assert.deepEqual(errors, [], 'no browser runtime errors')
   console.log('PASS: desktop and mobile responsive overlay flows, folder registration, folderless and inherited drafts, Pi browser streaming and phone reload, Stop recovery')
 } catch(error) {

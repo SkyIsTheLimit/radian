@@ -1,6 +1,7 @@
 import { mkdir, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
+import { inspectPiResources } from '../pi/pi.server'
 import { database } from '../db/db.server'
 
 function folder(path: string) {
@@ -54,4 +55,9 @@ export async function requireRegisteredFolder(path: string) {
   const canonical = await directoryPath(path)
   if (canonical !== path) throw new Error('The registered folder now points somewhere else.')
   return canonical
+}
+
+
+export async function inspectAgentSettings(folderPath?: string) {
+  return inspectPiResources(folderPath === undefined ? undefined : await requireRegisteredFolder(folderPath))
 }

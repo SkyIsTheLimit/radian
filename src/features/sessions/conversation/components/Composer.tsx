@@ -4,7 +4,7 @@ import { Button } from '#/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '#/components/ui/input-group'
 
 export function Composer({
-  draft, onDraftChange, onSend, onStop, running, disabled, readOnly, error, folder,
+  draft, onDraftChange, onSend, onStop, running, disabled, readOnly, error, folder, tools,
 }: {
   draft: string
   onDraftChange: (draft: string) => void
@@ -15,6 +15,7 @@ export function Composer({
   readOnly?: boolean
   error?: string
   folder: ReactNode
+  tools?: ReactNode
 }) {
   const canSend = !!draft.trim() && !disabled && !readOnly
   return (
@@ -38,6 +39,7 @@ export function Composer({
               className="max-h-40 flex-1 resize-none px-3 py-2.5 text-[15px]"
             />
             <InputGroupAddon align="block-end" className="justify-end p-2">
+              {tools && <div className="mr-auto flex min-w-0 items-center gap-1">{tools}</div>}
               {running && (
                 <Button variant="outline" type="button" size="sm" onClick={onStop}>Stop</Button>
               )}
