@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent'
+import type { AgentSessionEvent, RpcExtensionUIRequest } from '@earendil-works/pi-coding-agent'
 import { useQueryClient } from '@tanstack/react-query'
 import { sessionQuery, sessionsQuery } from '../../queries'
 
@@ -19,7 +19,11 @@ export function useRunEvents(sessionId: string, runId: string | null | undefined
     if (!runId) return
     const source = new EventSource(`/api/runs/${encodeURIComponent(runId)}/events`)
     source.onmessage = ({ data }: MessageEvent<string>) => {
-      const event: AgentSessionEvent = JSON.parse(data)
+      const event: AgentSessionEvent | RpcExtensionUIRequest = JSON.parse(data)
+      if (event.type === 'extension_ui_request') {
+        void client.invalidateQueries({ queryKey: sessionQuery(sessionId).queryKey })
+        void client.invalidateQueries({ queryKey: sessionsQuery.queryKey })
+      }
       if (event.type === 'message_start' || event.type === 'message_update' || event.type === 'message_end') {
         const message = event.message
         setLive((prior) => ({

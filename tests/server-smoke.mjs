@@ -71,6 +71,7 @@ try {
   assert.deepEqual(resources.extensions, [
     { name:'project-example', scope:'project', path:'.pi/extensions/project-example.ts', status:'configured' },
     { name:'global-example', scope:'global', path:'extensions/global-example.ts', status:'configured' },
+    { name:'input-fixture', scope:'global', path:'extensions/input-fixture.ts', status:'configured' },
   ])
   assert.deepEqual(resources.skills, [{ name:'example', scope:'project', path:'.pi/skills/example/SKILL.md', status:'configured' }])
   assert.deepEqual(resources.prompts, [{ name:'global-example', scope:'global', path:'prompts/global-example.md', status:'configured' }])
@@ -164,6 +165,32 @@ try {
   assert.equal((await action('open', { id })).runFailed, true)
   assert.equal((await action('list'))[0].runFailed, true)
 
+  const question = await action('send', { id, prompt: 'choose-input' })
+  const request = (await events(question.runId, 'extension_ui_request')).at(-1)[1]
+  assert.deepEqual(request, {
+    type: 'extension_ui_request', id: request.id, method: 'select',
+    title: 'Which shortcut should open search?', options: ['⌘K', '⌘P'],
+  })
+  assert.deepEqual((await action('open', { id })).pendingInput, [request])
+  const response = { type: 'extension_ui_response', id: request.id, value: '⌘P' }
+  await action('answer', { id, response: { ...response, value: 'invalid' } }, 400)
+  assert.deepEqual(await action('answer', { id, response }), { accepted: true })
+  assert.deepEqual(await action('answer', { id, response }), { accepted: false })
+  const confirm = (await action('open', { id })).pendingInput[0]
+  assert.equal(confirm.method, 'confirm')
+  await action('stop', { id })
+  assert.deepEqual((await action('open', { id })).pendingInput, [])
+  assert.deepEqual(await action('answer', {
+    id, response: { type: 'extension_ui_response', id: confirm.id, confirmed: true },
+  }), { accepted: false })
+  assert(!heard.includes('choose-input'))
+
+  const expiring = await action('send', { id, prompt: 'timeout-input' })
+  const timed = (await events(expiring.runId, 'extension_ui_request')).at(-1)[1]
+  assert.equal(timed.timeout, 800)
+  await waitFor(async () => !(await action('open', { id })).isStreaming)
+  assert.deepEqual((await action('open', { id })).pendingInput, [])
+
   await shutdown()
   await boot()
   assert.deepEqual(await action('folders'),[folder])
@@ -181,6 +208,28 @@ try {
   assert.equal(reopened.folderPath,project)
   assert.equal(reopened.runFailed, true)
   assert.deepEqual(JSON.parse(reopened.messagesJson).filter(m=>m.role==='user').map(m=>m.content[0].text),['one','hold','next','queue-first','queue-follow','fail'])
+  const startup = await action('mkdir', { path: home, name: 'startup-fixture' })
+  await action('register', { path: startup.path })
+  const startupSession = await action('create', { path: startup.path })
+  const startupRun = await action('send', { id: startupSession.id, prompt: 'startup-must-not-run' })
+  const startupRequest = (await events(startupRun.runId, 'extension_ui_request')).at(-1)[1]
+  assert.equal(startupRequest.title, 'Start the fixture?')
+  await action('stop', { id: startupSession.id })
+  assert.deepEqual((await action('open', { id: startupSession.id })).pendingInput, [])
+  assert(!heard.includes('startup-must-not-run'))
+
+  const toolRun = await action('send', { id, prompt: 'tool-input' })
+  const permission = (await events(toolRun.runId, 'extension_ui_request')).at(-1)[1]
+  assert.equal(permission.title, 'Read the fixture?')
+  assert.equal((await action('open', { id })).canFollowUp, true)
+  const queuedDuringInput = await action('send', { id, prompt: 'queued-during-input' })
+  assert.equal(queuedDuringInput.runId, toolRun.runId)
+  assert.deepEqual(await action('stop', { id }), { pending: ['queued-during-input'] })
+  assert(!heard.includes('queued-during-input'))
+  const stoppedToolRun = await action('open', { id })
+  assert.deepEqual(stoppedToolRun.pendingInput, [])
+  assert(!stoppedToolRun.messagesJson.includes('The unapproved fixture must not be read.'))
+
   console.log('PASS: SQLite folder persistence, Pi JSONL session discovery, native SSE replay after disconnect, and Stop without queued auto-run')
 } catch(error) {
   console.error(host.logs)

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { RadianIcon } from '#/components/RadianIcon'
 import {
   MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
@@ -8,7 +9,7 @@ import { groupConversation } from '../conversation-activity'
 import { RunFailed } from './RunFailed'
 import type { DisplayMessage } from './ConversationMessage'
 
-export function ConversationTranscript({ messages, running, failed }: { messages: DisplayMessage[]; running: boolean; failed: boolean }) {
+export function ConversationTranscript({ messages, running, failed, input }: { messages: DisplayMessage[]; running: boolean; failed: boolean; input?: ReactNode }) {
   const lastPrompt = messages.reduce((index, message, position) => message.role === "user" ? position : index, -1)
   return (
     <MessageScrollerProvider>
@@ -26,7 +27,8 @@ export function ConversationTranscript({ messages, running, failed }: { messages
             </MessageScrollerItem>
           ))}
           {failed && !running && <MessageScrollerItem><RunFailed /></MessageScrollerItem>}
-          {running && (
+          {input && <MessageScrollerItem className="flex flex-col gap-3">{input}</MessageScrollerItem>}
+          {running && !input && (
             <MessageScrollerItem>
               <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                 <RadianIcon name="spinner" className="motion-safe:animate-spin" /> Working…

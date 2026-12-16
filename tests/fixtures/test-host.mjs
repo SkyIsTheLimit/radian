@@ -23,8 +23,35 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   const heardImages = []
   const heldReplies = new Map()
   await mkdir(project)
-  await mkdir(agent)
+  await mkdir(join(agent, 'extensions'), { recursive: true })
+  await writeFile(join(agent, 'extensions', 'input-fixture.ts'), `
+export default function (pi) {
+  pi.on('session_start', async (_event, ctx) => {
+    if (ctx.cwd.endsWith('/startup-fixture')) await ctx.ui.confirm('Start the fixture?', 'Only this fake project.')
+  })
+  pi.on('tool_call', async (event, ctx) => {
+    if (event.toolName !== 'read' || event.input.path !== 'permission.txt') return
+    if (!await ctx.ui.confirm('Read the fixture?', 'Approve only this test read.')) {
+      return { block: true, reason: 'Not approved.' }
+    }
+  })
+  pi.on('input', async (event, ctx) => {
+    if (event.text !== 'choose-input' && event.text !== 'cancel-input' && event.text !== 'timeout-input') return
+    const shortcut = await ctx.ui.select('Which shortcut should open search?', ['⌘K', '⌘P'],
+      event.text === 'timeout-input' ? { timeout: 800 } : undefined)
+    if (!shortcut) return { action: 'handled' }
+    const confirmed = await ctx.ui.confirm('Confirm shortcut', 'Use this shortcut for search?')
+    if (!confirmed) return { action: 'handled' }
+    const name = await ctx.ui.input('Shortcut name', 'Search')
+    if (!name) return { action: 'handled' }
+    const note = await ctx.ui.editor('Shortcut notes', 'Initial notes')
+    if (!note) return { action: 'handled' }
+    return { action: 'transform', text: [shortcut, name, note].join(' / ') }
+  })
+}
+`)
   await writeFile(join(project, 'native-tool-fixture.txt'), 'Only the native Pi read tool can see this fixture.')
+  await writeFile(join(project, 'permission.txt'), 'The unapproved fixture must not be read.')
   const max = 100
   const provider = createServer(async (req,res) => {
     const parts = []
@@ -46,15 +73,17 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
       id:'fixture', object:'chat.completion.chunk', created:1, model:'fixture',
       choices:[{index:0, delta, finish_reason}],
     }) + '\n\n')
-    if (prompt === 'trace') {
-      const result = request.messages.find((entry) => entry.role === 'tool' && entry.tool_call_id === 'fixture-read')
+    if (prompt === 'trace' || prompt === 'tool-input') {
+      const toolCallId = prompt === 'trace' ? 'fixture-read' : 'permission-fixture-read'
+      const path = prompt === 'trace' ? 'native-tool-fixture.txt' : 'permission.txt'
+      const result = request.messages.find((entry) => entry.role === 'tool' && entry.tool_call_id === toolCallId)
       if (!result) {
         send({ role: 'assistant', content: 'I’ll check the fixture.' })
         send({ tool_calls: [{
           index: 0,
-          id: 'fixture-read',
+          id: toolCallId,
           type: 'function',
-          function: { name: 'read', arguments: JSON.stringify({ path: 'native-tool-fixture.txt' }) },
+          function: { name: 'read', arguments: JSON.stringify({ path }) },
         }] })
         send({}, 'tool_calls')
       } else {

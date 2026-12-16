@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { AgentSettings } from '#/features/settings/components/AgentSettings'
 import { SessionModelSelector } from './SessionModelSelector'
 import { sessionQuery } from '../queries'
-import { useSendPrompt, useStopRun } from '../mutations'
+import { useAnswerInput, useSendPrompt, useStopRun } from '../mutations'
 import { useRunEvents } from '../conversation/hooks/use-run-events'
 import { AttachmentDraftList } from '../conversation/components/AttachmentDraftList'
 import { AttachmentPicker } from '../conversation/components/AttachmentPicker'
 import { useAttachmentHandoff } from '../conversation/attachment-handoff'
+import { NeedsInput } from '../conversation/components/NeedsInput'
 import { Composer } from '../conversation/components/Composer'
 import { ConversationTranscript } from '../conversation/components/ConversationTranscript'
 import type { DisplayMessage } from '../conversation/components/ConversationMessage'
@@ -17,6 +18,7 @@ import { SessionFolderPicker } from './SessionFolderPicker'
 export function OpenSession({ id }: { id: string }) {
   const query = useQuery(sessionQuery(id))
   const send = useSendPrompt(id)
+  const answer = useAnswerInput(id)
   const stop = useStopRun(id)
   const [draft, setDraft] = useState('')
   const { pending, clear } = useAttachmentHandoff()
@@ -39,7 +41,15 @@ export function OpenSession({ id }: { id: string }) {
     <>
       <MobileSessionHeader id={id} folderPath={snapshot.folderPath} />
       {messages.length || snapshot.isStreaming
-        ? <ConversationTranscript messages={messages} running={snapshot.isStreaming} failed={snapshot.runFailed} />
+        ? <ConversationTranscript
+            messages={messages} running={snapshot.isStreaming} failed={snapshot.runFailed}
+            input={snapshot.pendingInput.length ? snapshot.pendingInput.map((request) => (
+              <NeedsInput key={request.id} request={request} onAnswer={answer.mutate}
+                disabled={answer.isPending || stop.isPending}
+                error={answer.variables?.id === request.id ? answer.error?.message : undefined}
+              />
+            )) : undefined}
+          />
         : (
           <div className="flex flex-1 items-center justify-center px-6 pb-4 md:pt-8">
             <div className="text-center">
@@ -49,7 +59,7 @@ export function OpenSession({ id }: { id: string }) {
           </div>
         )}
       <Composer
-        draft={draft} onDraftChange={setDraft} running={snapshot.isStreaming} disabled={send.isPending || stop.isPending}
+        draft={draft} onDraftChange={setDraft} running={snapshot.isStreaming} disabled={send.isPending || stop.isPending || (snapshot.pendingInput.length > 0 && !snapshot.canFollowUp)}
         onSend={() => {
           if (snapshot.isStreaming && images.length) return
           const text = draft
