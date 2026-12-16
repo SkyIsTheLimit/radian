@@ -6,7 +6,7 @@ import { createTestHost } from './fixtures/test-host.mjs'
 const host = await createTestHost({ testRoute: true })
 const { addr, home, project, boot, shutdown, heard } = host
 const agent = join(home, 'pi')
-await mkdir(join(agent, 'extensions'))
+await mkdir(join(agent, 'extensions'), { recursive: true })
 await writeFile(join(agent, 'extensions', 'branches.ts'), `
   import { appendFileSync, existsSync } from 'node:fs'
   import { join } from 'node:path'
@@ -40,6 +40,7 @@ async function action(action, data = {}, expectedStatus = 200) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ action, ...data }),
+    signal: AbortSignal.timeout(5000),
   })
   const body = await response.json()
   assert.equal(response.status, expectedStatus, action + ' ' + JSON.stringify(body))
@@ -72,10 +73,35 @@ try {
   assert.notEqual(firstFork.session.id, id)
   assert.deepEqual(userTexts(firstFork.session), [])
   assert.deepEqual(await sessionFiles(), beforeDraftFork)
+  // A new native fork is staged, so its start hooks bind when its first run starts.
+  const childId = firstFork.session.id
+  await action('send', { id: childId, prompt: 'choose-input' })
+  await host.waitFor(async () => (await action('open', { id: childId })).pendingInput.length === 1)
+  const childInput = (await action('open', { id: childId })).pendingInput[0]
+  assert.equal(childInput.method, 'select')
+  assert.deepEqual((await action('open', { id })).pendingInput, [])
+  const answer = (requestId, value) => ({ type: 'extension_ui_response', id: requestId, value })
+  assert.deepEqual(await action('answer', { id, response: answer(childInput.id, '⌘P') }), { accepted: false })
+  assert.deepEqual(await action('answer', { id: childId, response: answer(childInput.id, '⌘P') }), { accepted: true })
+  await host.waitFor(async () => (await action('open', { id: childId })).pendingInput[0]?.method === 'confirm')
+  await action('stop', { id: childId })
+  assert.deepEqual((await action('open', { id: childId })).pendingInput, [])
+  assert.deepEqual((await action('open', { id })).pendingInput, [])
   const hooks = await hookEvents()
   assert(hooks.some(event => event.type === 'session_before_fork' && event.entryId === originalUser.id))
   assert(hooks.some(event => event.type === 'session_start' && event.reason === 'fork' && event.previousSessionFile))
   assert(hooks.some(event => event.type === 'session_shutdown' && event.reason === 'fork'))
+
+  const awaiting = await action('send', { id, prompt: 'cancel-input' })
+  assert(awaiting.runId)
+  await host.waitFor(async () => (await action('open', { id })).pendingInput.length === 1)
+  const oldInput = (await action('open', { id })).pendingInput[0]
+  assert.match((await action('fork', { id, entryId: originalUser.id }, 400)).error, /Answer or stop/)
+  assert.deepEqual((await action('open', { id })).pendingInput.map(input => input.id), [oldInput.id])
+  assert.deepEqual(await action('answer', { id, response: answer(oldInput.id, '⌘K') }), { accepted: true })
+  await host.waitFor(async () => (await action('open', { id })).pendingInput[0]?.method === 'confirm')
+  await action('stop', { id })
+  assert.deepEqual((await action('open', { id })).pendingInput, [])
 
   const current=await action('send',{id,prompt:'hold'})
   assert(current.runId)
@@ -87,10 +113,13 @@ try {
   assert.equal(runningFork.isPersisted, true)
   assert.equal(runningFork.draft, 'hold')
   assert.deepEqual(userTexts(runningFork.session), ['one'])
+  assert.deepEqual(runningFork.session.pendingInput, [])
+  assert.deepEqual(await action('answer', { id: runningFork.session.id, response: answer(oldInput.id, '⌘P') }), { accepted: false })
   const originalAfterFork = await action('open', { id })
   assert.equal(originalAfterFork.id, id)
   assert.equal(originalAfterFork.isStreaming, false)
   assert.deepEqual(userTexts(originalAfterFork), ['one', 'hold'])
+  assert.deepEqual(originalAfterFork.pendingInput, [])
 
   const path = join(agent, 'sessions', (await sessionFiles()).find(file => file.includes(id)))
   const originalBytes = await readFile(path)

@@ -102,7 +102,7 @@ async function initPiSession(sessionManager: SessionManager, model?: { provider:
     liveSessions.delete(runtime.session.sessionId)
   })
   async function bindSession(session: AgentSession) {
-    await session.bindExtensions({})
+    // The first prompt binds the run-scoped input bridge before emitting session_start.
     liveSessions.set(session.sessionId, runtime)
   }
   runtime.setRebindSession(bindSession)

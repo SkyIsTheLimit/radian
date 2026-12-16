@@ -22,6 +22,7 @@ export function ConversationTranscript({ messages, running, failed, draftMarker,
     entryIds: (string | undefined)[]
     disabled: boolean
     branchDisabled: boolean
+    forkDisabled: boolean
     onBranch: (entryId: string) => void
     onFork: (entryId: string) => void
   }
@@ -41,7 +42,7 @@ export function ConversationTranscript({ messages, running, failed, draftMarker,
               <MessageScrollerItem key={entryId ?? `${item.type}-${item.index}`} scrollAnchor={user && item.index === lastPrompt}>
                 {actions && entryId
                   ? <MessageBranchActions side={user ? 'user' : 'assistant'} disabled={actions.disabled}
-                      branchDisabled={actions.branchDisabled}
+                      branchDisabled={actions.branchDisabled} forkDisabled={actions.forkDisabled}
                       onBranch={() => actions.onBranch(entryId)}
                       onFork={user ? () => actions.onFork(entryId) : undefined}>{content}</MessageBranchActions>
                   : content}

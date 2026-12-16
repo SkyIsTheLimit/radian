@@ -133,6 +133,16 @@ try {
   assert.equal(mobile.url(), source)
   assert(await mobile.getByText('Hello hold', { exact: true }).isHidden())
 
+  // An unresolved extension question is different from ordinary streaming.
+  await send(mobile, 'choose-input')
+  await mobile.getByText('Which shortcut should open search?', { exact: true }).waitFor()
+  await mobile.getByRole('button', { name: 'Prompt actions' }).filter({ hasText: 'Explore the shared project' }).click()
+  assert(await mobile.getByRole('button', { name: 'Fork', exact: true }).isDisabled())
+  await mobile.getByText('Answer or stop the current input request before forking.', { exact: true }).waitFor()
+  await mobile.keyboard.press('Escape')
+  await mobile.getByRole('button', { name: 'Stop', exact: true }).click()
+  await mobile.getByRole('button', { name: 'Send prompt', exact: true }).waitFor()
+
   // Native Fork remains available while Pi replies and preserves the source session.
   await send(mobile, 'hold')
   await host.waitFor(() => host.heard.filter(item => item === 'hold').length === 2)

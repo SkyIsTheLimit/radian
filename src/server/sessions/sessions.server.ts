@@ -91,7 +91,7 @@ export async function createSession(folderPath: string, model?: { provider: stri
 }
 
 export async function openSession(id: string) {
-  return snapshot(await resolveSession(id))
+  return snapshot(getLivePiSession(id) ?? await resolveSession(id))
 }
 
 async function resolveSession(id: string): Promise<AgentSession> {
@@ -208,7 +208,7 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
 }
 
 export async function stopRun(id: string) {
-  const session = await resolveSession(id)
+  const session = getLivePiSession(id) ?? await resolveSession(id)
   const run = latestRuns.get(id)
   if (!run?.active) return { pending: [] }
   run.stopping = true
@@ -221,8 +221,10 @@ export async function stopRun(id: string) {
 }
 
 export async function answerInput(id: string, response: RpcExtensionUIResponse) {
-  const session = await resolveSession(id)
-  return { accepted: respondToPiInput(session, response) }
+  // A Pi hook can ask for input during a fork. Reply to the old live session
+  // without waiting for that same fork to settle.
+  const session = getLivePiSession(id)
+  return { accepted: !!session && respondToPiInput(session, response) }
 }
 
 
@@ -290,6 +292,7 @@ export async function continueSessionBranch(id: string, entryId: string) {
 export async function forkSession(id: string, entryId: string) {
   const source = await resolveSession(id)
   if (forking.has(id)) throw new Error('This session is already being forked.')
+  if (pendingPiInputs(source).length) throw new Error('Answer or stop the current input request before forking.')
   const request = forkPiSession(source, entryId)
   forking.set(id, request)
   try {

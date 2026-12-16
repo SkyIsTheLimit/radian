@@ -80,7 +80,7 @@ export function OpenSession({ id }: { id: string }) {
           ? <ConversationTranscript messages={messages} running={snapshot.isStreaming} failed={snapshot.runFailed && !draftMarker} draftMarker={draftMarker}
               input={snapshot.pendingInput.length ? snapshot.pendingInput.map(request => (
                 <NeedsInput key={request.id} request={request} onAnswer={answer.mutate}
-                  disabled={answer.isPending || stop.isPending || change.isPending}
+                  disabled={answer.isPending || stop.isPending}
                   error={answer.variables?.id === request.id ? answer.error?.message : undefined}
                 />
               )) : undefined}
@@ -88,6 +88,7 @@ export function OpenSession({ id }: { id: string }) {
                 entryIds: getMessageEntryIds(messages, branches.data),
                 disabled: change.isPending,
                 branchDisabled: snapshot.isStreaming,
+                forkDisabled: snapshot.pendingInput.length > 0,
                 onBranch: entryId => { if (!snapshot.isStreaming) change.mutate({ action: 'branch', entryId }) },
                 onFork: entryId => change.mutate({ action: 'fork', entryId }),
               }}
