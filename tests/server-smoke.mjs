@@ -103,6 +103,12 @@ try {
   await action('selectModel', { id, provider:'fixture', modelId:'missing' }, 400)
   const selected = await action('selectModel', { id, provider:'fixture', modelId:'alternate' })
   assert.deepEqual(selected.current, { provider:'fixture', id:'alternate' })
+  const invalidImage = await action('send', {
+    id, prompt: 'must-not-run',
+    images: [{ type: 'image', mimeType: 'image/png', data: Buffer.from('not a PNG').toString('base64') }],
+  }, 400)
+  assert.match(invalidImage.error, /does not match/)
+  assert.deepEqual(heard, [])
   const first=await action('send',{id,prompt:'one'})
   assert.notEqual(first.runId,id)
   const partial=await events(first.runId,'message_update')

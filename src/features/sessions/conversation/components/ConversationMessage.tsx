@@ -9,11 +9,20 @@ export type { DisplayMessage } from '../conversation-activity'
 export function ConversationMessage({ message }: { message: DisplayMessage }) {
   const text = messageText(message)
   if (message.role === 'user') {
+    const images = Array.isArray(message.content) ? message.content.filter(({ type, mimeType, data }) => (
+      type === 'image' && data && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].some((format) => format === mimeType)
+    )) : []
     return (
       <Message align="end" aria-label="Your prompt">
         <MessageContent>
           <Bubble align="end" variant="muted" className="max-w-[73%]">
-            <BubbleContent className="whitespace-pre-wrap text-[15px] leading-[1.45]">{text}</BubbleContent>
+            <BubbleContent className="flex flex-col gap-2 whitespace-pre-wrap text-[15px] leading-[1.45]">
+              {text}
+              {images.map((image, index) => (
+                <img key={index} alt={`Prompt attachment ${index + 1}`} src={`data:${image.mimeType};base64,${image.data}`}
+                  className="max-h-52 max-w-full self-end rounded-md object-contain" />
+              ))}
+            </BubbleContent>
           </Bubble>
         </MessageContent>
       </Message>

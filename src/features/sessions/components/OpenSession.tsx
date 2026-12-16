@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AgentSettings } from '#/features/settings/components/AgentSettings'
 import { SessionModelSelector } from './SessionModelSelector'
 import { sessionQuery } from '../queries'
 import { useSendPrompt, useStopRun } from '../mutations'
 import { useRunEvents } from '../conversation/hooks/use-run-events'
+import { AttachmentDraftList } from '../conversation/components/AttachmentDraftList'
+import { AttachmentPicker } from '../conversation/components/AttachmentPicker'
+import { useAttachmentHandoff } from '../conversation/attachment-handoff'
 import { Composer } from '../conversation/components/Composer'
 import { ConversationTranscript } from '../conversation/components/ConversationTranscript'
 import type { DisplayMessage } from '../conversation/components/ConversationMessage'
@@ -16,6 +19,9 @@ export function OpenSession({ id }: { id: string }) {
   const send = useSendPrompt(id)
   const stop = useStopRun(id)
   const [draft, setDraft] = useState('')
+  const { pending, clear } = useAttachmentHandoff()
+  const [images, setImages] = useState(() => pending?.id === id ? pending.images : [])
+  useEffect(() => clear(id), [clear, id])
   const snapshot = query.data
   const live = useRunEvents(id, snapshot?.runId)
   if (query.isPending) return <p className="p-6 text-sm text-muted-foreground">Opening session…</p>
@@ -46,8 +52,11 @@ export function OpenSession({ id }: { id: string }) {
         draft={draft} onDraftChange={setDraft} running={snapshot.isStreaming} disabled={send.isPending || stop.isPending}
         onSend={() => {
           const text = draft
-          send.mutate(text, {
-            onSuccess: () => setDraft((current) => current === text ? '' : current),
+          send.mutate({ prompt: text, images }, {
+            onSuccess: () => {
+              setDraft((current) => current === text ? '' : current)
+              setImages((current) => current.filter((image) => !images.some((sent) => sent.id === image.id)))
+            },
           })
         }}
         onStop={() => stop.mutate(undefined, {
@@ -55,7 +64,13 @@ export function OpenSession({ id }: { id: string }) {
         })}
         error={send.error?.message ?? stop.error?.message}
         folder={folder}
-        tools={<><SessionModelSelector key={id} id={id} /><AgentSettings folderPath={snapshot.folderPath} /></>}
+        hasAttachments={images.length > 0}
+        attachments={<AttachmentDraftList images={images} onRemove={(imageId) => setImages((current) => current.filter((image) => image.id !== imageId))} />}
+        tools={<>
+          <AttachmentPicker images={images} disabled={send.isPending} onAdd={(added) => setImages((current) => [...current, ...added])} />
+          <SessionModelSelector key={id} id={id} />
+          <AgentSettings folderPath={snapshot.folderPath} />
+        </>}
       />
     </>
   )

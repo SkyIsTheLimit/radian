@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 import { createTestHost } from './fixtures/test-host.mjs'
 
 const host = await createTestHost({ holdMs: 2600, responseMs: 1000 })
-const { addr, heard, project, agent, boot, waitFor } = host
+const { addr, heard, heardImages, project, agent, boot, waitFor } = host
 
 const output = process.env.RADIAN_CAPTURE_DIR
 if (output) await mkdir(output, { recursive: true })
@@ -86,12 +86,20 @@ try {
   await folderlessChoice(desktop, 'desktop')
   await phone.goto(addr + '/sessions/new')
   await folderlessChoice(phone, 'mobile')
+  const attachment = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPIW/XhPwAGmgMIjuX0twAAAABJRU5ErkJggg==', 'base64')
+  await desktop.getByRole('button', { name: 'Add', exact: true }).click()
+  if (output) await desktop.screenshot({ animations: 'disabled', path: join(output, 'attachment-menu-desktop.png') })
+  const desktopPicker = desktop.waitForEvent('filechooser')
+  await desktop.getByRole('button', { name: 'Add attachment', exact: true }).click()
+  await (await desktopPicker).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: attachment })
+  await desktop.getByRole('list', { name: 'Draft attachments' }).getByText('pixel.png').waitFor()
   await desktop.getByRole('button',{name:'Select a folder',exact:true}).click()
   await desktop.getByRole('button',{name:/^project/}).last().click()
   await desktop.waitForURL(/sessions\/(?!new)[a-z0-9-]+$/)
   const sessionUrl=desktop.url()
   await desktop.getByRole('button', { name:'Choose model' }).getByText('alternate', { exact:true }).waitFor()
   await desktop.locator('nav').getByRole('link',{name:'New session',exact:true}).waitFor()
+  await desktop.getByRole('list', { name: 'Draft attachments' }).getByText('pixel.png').waitFor()
   await desktop.getByRole('textbox',{name:'Prompt'}).fill('one')
   await desktop.getByRole('button',{name:'Send prompt'}).click()
   await desktop.getByText('Hello ',{exact:false}).waitFor()
@@ -101,6 +109,10 @@ try {
   await phone.getByText('Hello one',{exact:true}).waitFor()
   await desktop.getByText('Hello one',{exact:true}).waitFor()
   assert.deepEqual(heard,['one'])
+  assert.match(heardImages.find((image) => image.prompt === 'one')?.url ?? '', /^data:image\/png;base64,/)
+  await phone.getByRole('img', { name: 'Prompt attachment 1' }).waitFor()
+  await phone.waitForFunction(() => globalThis.document.querySelector('img[alt="Prompt attachment 1"]')?.naturalWidth === 1)
+  assert.equal(await desktop.getByRole('list', { name: 'Draft attachments' }).count(), 0)
   if (output) await desktop.screenshot({animations:"disabled",path:join(output,'session-desktop.png')})
   if (output) await phone.screenshot({animations:"disabled",path:join(output,'session-mobile.png')})
 
@@ -201,6 +213,15 @@ try {
     await desktop.screenshot({ animations: 'disabled', path: join(output, 'tool-activity-desktop.png') })
     await phone.screenshot({ animations: 'disabled', path: join(output, 'tool-activity-mobile.png') })
   }
+  const mobilePicker = phone.waitForEvent('filechooser')
+  await phone.getByRole('button', { name: 'Add attachment', exact: true }).click()
+  await (await mobilePicker).setFiles({ name: 'phone-pixel.png', mimeType: 'image/png', buffer: attachment })
+  await phone.getByRole('list', { name: 'Draft attachments' }).getByText('phone-pixel.png').waitFor()
+  if (output) await phone.screenshot({ animations: 'disabled', path: join(output, 'attachment-draft-mobile.png') })
+  await phone.getByRole('textbox', { name: 'Prompt' }).fill('picture')
+  await phone.getByRole('button', { name: 'Send prompt', exact: true }).click()
+  await phone.getByText('Hello picture', { exact: true }).waitFor()
+  assert.match(heardImages.find((image) => image.prompt === 'picture')?.url ?? '', /^data:image\/png;base64,/)
   assert.deepEqual(errors, [], 'no browser runtime errors')
   console.log('PASS: desktop and mobile responsive overlay flows, folder registration, folderless and inherited drafts, Pi browser streaming and phone reload, Stop recovery')
 } catch(error) {

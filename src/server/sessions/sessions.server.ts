@@ -3,6 +3,8 @@ import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
 import { discoverPiSessions, getLivePiSession, listGlobalPiModels, listPiModels, newPiSession, resumePiSession, selectPiModel } from '../pi/pi.server'
 
+import { validatePromptImages } from './prompt-images.server'
+
 const opening = new Map<string, Promise<AgentSession>>()
 const drafts = new Map<string, { folderPath: string; updatedAt: string }>()
 
@@ -116,9 +118,15 @@ function snapshot(session: AgentSession) {
   }
 }
 
-export async function sendPrompt(id: string, prompt: string) {
+export async function sendPrompt(id: string, prompt: string, attachments?: unknown) {
+  const images = validatePromptImages(attachments)
+  if (!prompt.trim() && !images.length) throw new Error('Enter a prompt.')
   const session = await resolveSession(id)
   const current = latestRuns.get(id)
+  if (images.length) {
+    if (current?.active || session.isStreaming) throw new Error('Send images once Pi finishes the current reply.')
+    if (!session.model?.input.includes('image')) throw new Error('Choose a model that supports images.')
+  }
   if (current?.active) {
     await session.prompt(prompt, { streamingBehavior: 'followUp' })
     return { accepted: true as const, runId: current.id }
@@ -154,6 +162,7 @@ export async function sendPrompt(id: string, prompt: string) {
   return new Promise<{ accepted: true; runId: string | null }>((resolve, reject) => {
     void session.prompt(prompt, {
       streamingBehavior: 'followUp',
+      ...(images.length ? { images } : {}),
       preflightResult: (disposition) => resolve({
         accepted: true, runId: disposition === 'started' ? run.id : null,
       }),

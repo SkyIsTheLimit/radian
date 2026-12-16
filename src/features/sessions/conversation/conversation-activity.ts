@@ -2,6 +2,8 @@ export type ConversationPart = {
   type: string
   text?: string
   thinking?: string
+  mimeType?: string
+  data?: string
   id?: string
   name?: string
   arguments?: Record<string, unknown>
