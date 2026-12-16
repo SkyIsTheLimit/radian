@@ -82,7 +82,7 @@ export function groupConversation(messages: DisplayMessage[]) {
     if (message.role === 'assistant') {
       for (const part of parts) {
         if (part.type === 'thinking' && part.thinking?.trim()) {
-          append(index, { label: 'Reasoning summary', icon: 'activity-reasoning', detail: part.thinking })
+          append(index, { label: 'Thinking', icon: 'activity-reasoning', detail: part.thinking })
         }
         if (part.type === 'toolCall') {
           append(index, toolStep(part.name ?? 'Tool', part.arguments, results.get(part)))

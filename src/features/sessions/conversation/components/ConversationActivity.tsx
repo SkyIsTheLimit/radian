@@ -16,13 +16,22 @@ export function ConversationActivity({ steps, running }: { steps: ActivityStep[]
         <ol className="flex flex-col gap-[7px]">
           {steps.map((step, index) => (
             <li key={index} className="flex min-w-0 flex-col gap-1">
-              <span className="flex min-w-0 items-start gap-2 text-sm leading-5">
-                <RadianIcon name={step.icon} className="mt-0.5 shrink-0" />
-                <span className="min-w-0 wrap-break-word">
-                  {step.label}{step.failed && ' · Failed'}
+              {step.detail ? (
+                <details>
+                  <summary className="flex min-w-0 cursor-pointer list-none items-start gap-2 text-sm leading-5">
+                    <RadianIcon name={step.icon} className="mt-0.5 shrink-0" />
+                    {step.label}
+                  </summary>
+                  <p className="max-h-32 overflow-auto whitespace-pre-wrap wrap-break-word pl-6 text-[13px] leading-[18px]">{step.detail}</p>
+                </details>
+              ) : (
+                <span className="flex min-w-0 items-start gap-2 text-sm leading-5">
+                  <RadianIcon name={step.icon} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 wrap-break-word">
+                    {step.label}{step.failed && ' · Failed'}
+                  </span>
                 </span>
-              </span>
-              {step.detail && <p className="wrap-break-word pl-6 text-[13px] leading-[18px]">{step.detail}</p>}
+              )}
               {step.output && (step.icon === 'activity-terminal' || step.failed ? (
                 <pre className="ml-6 max-h-48 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-border bg-card px-2.5 py-2 text-xs text-foreground">{step.output}</pre>
               ) : (
