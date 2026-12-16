@@ -23,32 +23,32 @@ export function BranchFileTree({ destinations, pending, error, busy, previewId, 
         <AlertDescription>You can switch branches once the current reply finishes.</AlertDescription>
       </Alert>}
       {destinations.length ? <Collapsible defaultOpen>
-      <CollapsibleTrigger render={<Button variant="ghost" type="button" size="sm" className="w-full justify-start" />}>
-        <ChevronRightIcon className="group-data-panel-open/button:rotate-90" />
-        <RadianIcon name="folder-tree" />
-        Main
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <ul className="ml-4 flex flex-col gap-1">
-          {destinations.map(destination => (
-            <li key={destination.id}>
-              <Button
-                type="button"
-                variant={previewId === destination.id ? 'secondary' : 'ghost'}
-                size="sm"
-                className="w-full justify-start"
-                disabled={busy}
-                aria-current={destination.active ? 'true' : undefined}
-                onClick={() => onSelect(destination.id)}
-              >
-                <GitBranchIcon data-icon="inline-start" />{destination.label}
-                {destination.active && <span className="ml-auto text-xs text-muted-foreground">Current</span>}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible> : <p className="text-sm text-muted-foreground">No branches yet.</p>}
+        <CollapsibleTrigger render={<Button variant="ghost" type="button" size="sm" className="w-full justify-start" />}>
+          <ChevronRightIcon className="group-data-panel-open/button:rotate-90" />
+          <RadianIcon name="folder-tree" />
+          Main
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ul className="ml-4 flex flex-col gap-1">
+            {destinations.map(destination => (
+              <li key={destination.id}>
+                <Button
+                  type="button"
+                  variant={previewId === destination.id ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="w-full justify-start"
+                  disabled={busy}
+                  aria-current={destination.active ? 'true' : undefined}
+                  onClick={() => onSelect(destination.id)}
+                >
+                  <GitBranchIcon data-icon="inline-start" />{destination.label}
+                  {destination.active && <span className="ml-auto text-xs text-muted-foreground">Current</span>}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible> : <p className="text-sm text-muted-foreground">No branches yet.</p>}
     </div>
   )
 }
