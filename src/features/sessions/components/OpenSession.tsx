@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { AgentSettings } from '#/features/settings/components/AgentSettings'
+import { SessionModelSelector } from './SessionModelSelector'
 import { sessionQuery } from '../queries'
 import { useSendPrompt, useStopRun } from '../mutations'
 import { useRunEvents } from '../conversation/hooks/use-run-events'
@@ -53,6 +55,7 @@ export function OpenSession({ id }: { id: string }) {
         })}
         error={send.error?.message ?? stop.error?.message}
         folder={folder}
+        tools={<><SessionModelSelector key={id} id={id} /><AgentSettings folderPath={snapshot.folderPath} /></>}
       />
     </>
   )

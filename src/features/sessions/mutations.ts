@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createSession, sendPrompt, stopRun } from '#/server/sessions/sessions.functions'
-import { sessionQuery, sessionsQuery } from './queries'
+import { createSession, selectSessionModel, sendPrompt, stopRun } from '#/server/sessions/sessions.functions'
+import { sessionModelsQuery, sessionQuery, sessionsQuery } from './queries'
 
 export function useCreateSession() {
   const client = useQueryClient()
@@ -32,4 +32,15 @@ export function useSendPrompt(id: string) {
 
 export function useStopRun(id: string) {
   return useMutation({ mutationFn: () => stopRun({ data: { id } }) })
+}
+
+export function useSelectSessionModel(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ provider, modelId }: { provider: string; modelId: string }) =>
+      selectSessionModel({ data: { id, provider, modelId } }),
+    onSuccess: (catalog) => {
+      client.setQueryData(sessionModelsQuery(id).queryKey, catalog)
+    },
+  })
 }
