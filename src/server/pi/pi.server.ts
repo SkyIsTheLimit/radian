@@ -1,4 +1,4 @@
-import { basename, dirname, extname, isAbsolute, relative } from 'node:path'
+import { basename, dirname, extname, isAbsolute, relative, sep } from 'node:path'
 import {
   createAgentSession, DefaultPackageManager, getAgentDir, hasTrustRequiringProjectResources,
   ProjectTrustStore, SessionManager, SettingsManager,
@@ -68,7 +68,7 @@ export async function inspectPiResources(cwd: string) {
         : basename(path, extname(path)))
       const relativePath = relative(scope === 'project' ? cwd : agentDir, path)
       const displayPath = !isAbsolute(path) ? basename(path)
-        : relativePath === '..' || relativePath.startsWith('../') || isAbsolute(relativePath)
+        : relativePath === '..' || relativePath.startsWith('..' + sep) || isAbsolute(relativePath)
           ? basename(path)
           : relativePath
       return [{
@@ -102,7 +102,6 @@ export function listPiModels(session: AgentSession) {
 }
 
 export async function selectPiModel(session: AgentSession, provider: string, modelId: string) {
-  if (session.isStreaming) throw new Error('Wait for the current response before switching models.')
   if (session.model?.provider === provider && session.model.id === modelId) return listPiModels(session)
   const model = session.modelRuntime.getAvailableSnapshot()
     .find((candidate) => candidate.provider === provider && candidate.id === modelId)
