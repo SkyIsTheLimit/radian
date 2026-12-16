@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { sessionQuery } from '../queries'
 import { useSendPrompt, useStopRun } from '../mutations'
-import { useRunEvents } from '../conversation/hooks/useRunEvents'
+import { useRunEvents } from '../conversation/hooks/use-run-events'
 import { Composer } from '../conversation/components/Composer'
 import { ConversationTranscript } from '../conversation/components/ConversationTranscript'
 import type { DisplayMessage } from '../conversation/components/ConversationMessage'
@@ -33,7 +33,7 @@ export function OpenSession({ id }: { id: string }) {
       {messages.length || snapshot.isStreaming
         ? <ConversationTranscript messages={messages} running={snapshot.isStreaming} />
         : (
-          <div className="flex flex-1 items-center justify-center px-6 pb-20">
+          <div className="flex flex-1 items-center justify-center px-6 pb-4 md:pt-8">
             <div className="text-center">
               <h1 className="text-xl font-semibold md:text-[28px]">New session</h1>
               <p className="mt-1.5 text-sm text-muted-foreground">What would you like to work on?</p>

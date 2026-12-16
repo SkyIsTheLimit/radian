@@ -2,22 +2,20 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '#/components/ui/button'
 import { RadianIcon } from '#/components/RadianIcon'
 import { directoryQuery } from '../queries'
-import type { Folder } from '../queries'
+import type { FolderTreeEntry } from './folder-tree'
 
 export function FolderTreeRow({
-  folder, root, selectedPath, expandedPaths, registeredPaths, onSelect, onExpand, depth = 0, newFolder,
+  folder, selectedPath, expandedPaths, onSelect, onExpand, depth = 0,
 }: {
-  folder: Folder
-  root?: boolean
+  folder: FolderTreeEntry
   selectedPath: string | null
   expandedPaths: ReadonlySet<string>
-  registeredPaths: ReadonlySet<string>
   onSelect: (path: string) => void
   onExpand: (path: string) => void
   depth?: number
-  newFolder?: () => void
 }) {
   const expanded = expandedPaths.has(folder.path)
+  const selected = selectedPath === folder.path
   const { data, error } = useQuery({ ...directoryQuery(folder.path), enabled: expanded })
   return (
     <li className="min-w-0">
@@ -30,30 +28,24 @@ export function FolderTreeRow({
         >
           <RadianIcon name="chevron-tree" className={expanded ? 'rotate-90' : undefined} />
         </Button>
-        <Button type="button" size="sm" variant={selectedPath === folder.path ? 'secondary' : 'ghost'} onClick={() => onSelect(folder.path)}>
-          <RadianIcon name="folder-tree" />
-          <span className="max-w-28 truncate md:max-w-60">{folder.name}</span>
+        <Button
+          type="button" size="sm" variant={selected ? 'secondary' : 'ghost'}
+          aria-pressed={selected} title={folder.name} className="min-w-0 shrink"
+          onClick={() => onSelect(folder.path)}
+        >
+          <RadianIcon name="folder-tree" className="shrink-0" />
+          <span className="min-w-0 max-w-28 truncate md:max-w-60">{folder.name}</span>
         </Button>
-        {selectedPath === folder.path && newFolder && (
-          <Button type="button" size="xs" variant="outline" onClick={newFolder} className="rounded-full md:hidden">
-            <RadianIcon name="plus" /> New
-          </Button>
-        )}
-        {root && <span className="ml-auto shrink-0 rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">WORKSPACE ROOT</span>}
-        {!root && registeredPaths.has(folder.path) && (
-          <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
-            <RadianIcon name="check" /> ADDED
-          </span>
-        )}
+        {selected && folder.selectedAction}
+        {folder.suffix}
       </div>
       {expanded && error && <p role="alert" className="ml-9 text-xs text-destructive">Can’t open this directory.</p>}
       {expanded && data && (
         <ul className="flex min-w-0 flex-col gap-1">
-          {data.entries.map((entry) => (
+          {folder.children(data.entries).map((entry) => (
             <FolderTreeRow
               key={entry.path} folder={entry} depth={depth + 1} selectedPath={selectedPath}
-              expandedPaths={expandedPaths} registeredPaths={registeredPaths}
-              onSelect={onSelect} onExpand={onExpand} newFolder={newFolder}
+              expandedPaths={expandedPaths} onSelect={onSelect} onExpand={onExpand}
             />
           ))}
         </ul>

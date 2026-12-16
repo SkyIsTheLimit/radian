@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '#/components/ui/button'
 import { DialogClose, DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { RadianIcon } from '#/components/RadianIcon'
 import { directoryQuery, foldersQuery } from '../queries'
-import { FolderTree } from './FolderTree'
+import type { Folder } from '../queries'
+import { FolderTree } from './folder-tree'
+import type { FolderTreeEntry } from './folder-tree'
 
 export function FolderBrowser({
   onUseFolder, onNewFolder,
@@ -13,11 +15,32 @@ export function FolderBrowser({
   onNewFolder: (parentPath: string) => void
 }) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
+  const client = useQueryClient()
   const { data, isPending, error } = useQuery(directoryQuery(undefined))
   const registered = useQuery(foldersQuery).data ?? []
   const activePath = selectedPath ?? data?.path
   const name = activePath?.split('/').filter(Boolean).at(-1)
   const useLabel = name ? `Use ${name}` : 'Use Folder'
+
+  function display(folder: Folder, root = false): FolderTreeEntry {
+    const added = registered.some(({ path }) => path === folder.path)
+    return {
+      ...folder,
+      suffix: root
+        ? <span className="ml-auto shrink-0 rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">WORKSPACE ROOT</span>
+        : added && (
+          <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+            <RadianIcon name="check" /> ADDED
+          </span>
+        ),
+      selectedAction: (
+        <Button type="button" size="xs" variant="outline" onClick={() => onNewFolder(folder.path)} className="rounded-full md:hidden">
+          <RadianIcon name="plus" /> New
+        </Button>
+      ),
+      children: (entries) => entries.map((entry) => display(entry)),
+    }
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -33,10 +56,9 @@ export function FolderBrowser({
         {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
         {data && (
           <FolderTree
-            entries={[{ path: data.path, name: data.path.split('/').filter(Boolean).at(-1) ?? '/' }]}
+            entries={[display({ path: data.path, name: data.path.split('/').filter(Boolean).at(-1) ?? '/' }, true)]}
             selectedPath={activePath ?? null} onSelect={setSelectedPath}
-            registeredPaths={new Set(registered.map(({ path }) => path))}
-            onNewFolder={() => activePath && onNewFolder(activePath)}
+            onExpand={(path) => void client.prefetchQuery(directoryQuery(path))}
           />
         )}
       </div>

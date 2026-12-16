@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
 import { RadianIcon } from '#/components/RadianIcon'
-import { AddFolder } from '#/features/folders/components/AddFolder'
+import { AddFolder } from '#/features/folders/components/add-folder'
 import { foldersQuery } from '#/features/folders/queries'
 import { useCreateSession } from '../mutations'
 import { sessionQuery, sessionsQuery } from '../queries'
@@ -34,11 +34,11 @@ export function SessionSidebar() {
       <Link
         to="/"
         activeOptions={{ exact: true }}
-        activeProps={{ className: 'bg-background text-foreground' }}
+        activeProps={{ className: folders.length ? 'bg-background text-foreground' : undefined }}
         className="group/overview flex h-[34px] items-center gap-2 rounded-[7px] px-2.5 text-sm text-muted-foreground hover:bg-background hover:text-foreground"
       >
-        <RadianIcon name="home" className="group-aria-[current=page]/overview:hidden" />
-        <RadianIcon name="home-active" className="hidden group-aria-[current=page]/overview:block" />
+        <RadianIcon name="home" className={folders.length ? "group-aria-[current=page]/overview:hidden" : undefined} />
+        {folders.length > 0 && <RadianIcon name="home-active" className="hidden group-aria-[current=page]/overview:block" />}
         Overview
       </Link>
       <div className="mt-5 flex items-center justify-between px-2.5">
@@ -61,7 +61,7 @@ export function SessionSidebar() {
           <FolderSessions key={folder.path} folder={folder} sessions={sessions.filter((session) => session.folderPath === folder.path)} />
         ))}
       </nav>
-      <img src="/radian.svg" alt="Radian" width="20" height="20" className="ml-2.5 mt-3" />
+      <img src="/favicon.svg" alt="Radian" width="20" height="20" className="ml-2.5 mt-3" />
     </aside>
   )
 }

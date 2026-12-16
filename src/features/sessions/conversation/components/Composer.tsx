@@ -4,7 +4,7 @@ import { Button } from '#/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '#/components/ui/input-group'
 
 export function Composer({
-  draft, onDraftChange, onSend, onStop, running, disabled, error, folder,
+  draft, onDraftChange, onSend, onStop, running, disabled, readOnly, error, folder,
 }: {
   draft: string
   onDraftChange: (draft: string) => void
@@ -12,10 +12,11 @@ export function Composer({
   onStop?: () => void
   running?: boolean
   disabled?: boolean
+  readOnly?: boolean
   error?: string
   folder: ReactNode
 }) {
-  const canSend = !!draft.trim() && !disabled
+  const canSend = !!draft.trim() && !disabled && !readOnly
   return (
     <div className="shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1">
@@ -24,10 +25,10 @@ export function Composer({
           event.preventDefault()
           if (canSend) onSend()
         }}>
-          <InputGroup className="min-h-[112px] flex-col items-stretch rounded-[18px] bg-card">
+          <InputGroup className="min-h-[112px] flex-col items-stretch rounded-[18px] border-border bg-card">
             <InputGroupTextarea
               aria-label="Prompt" placeholder="Let's build something cool..."
-              rows={2} value={draft} onChange={(event) => onDraftChange(event.target.value)}
+              rows={2} readOnly={readOnly} value={draft} onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && canSend) {
                   event.preventDefault()

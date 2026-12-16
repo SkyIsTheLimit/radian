@@ -1,6 +1,6 @@
 import { RadianIcon } from '#/components/RadianIcon'
 import {
-  MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerViewport,
+  MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from '#/components/ui/message-scroller'
 import { ConversationMessage } from './ConversationMessage'
 import type { DisplayMessage } from './ConversationMessage'
@@ -8,7 +8,8 @@ import type { DisplayMessage } from './ConversationMessage'
 export function ConversationTranscript({ messages, running }: { messages: DisplayMessage[]; running: boolean }) {
   const lastPrompt = messages.reduce((index, message, position) => message.role === "user" ? position : index, -1)
   return (
-    <MessageScroller className="min-h-0 flex-1">
+    <MessageScrollerProvider>
+      <MessageScroller className="min-h-0 flex-1">
       <MessageScrollerViewport>
         <MessageScrollerContent className="mx-auto max-w-[808px] gap-3.5 px-6 pb-6 pt-3 md:pt-[52px]">
           {messages.map((message, index) => (
@@ -28,6 +29,7 @@ export function ConversationTranscript({ messages, running }: { messages: Displa
           )}
         </MessageScrollerContent>
       </MessageScrollerViewport>
-    </MessageScroller>
+      </MessageScroller>
+    </MessageScrollerProvider>
   )
 }

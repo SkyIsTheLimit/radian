@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { RadianIcon } from '#/components/RadianIcon'
-import { formatSessionTime } from '../formatSessionTime'
-import { sessionStatus } from '../sessionStatus'
+import { formatSessionTime } from '../format-session-time'
+import { sessionStatus } from '../session-status'
 import type { SessionRow } from '../queries'
 
 export function SessionActivityItem({ session }: { session: SessionRow }) {

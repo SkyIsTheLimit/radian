@@ -17,9 +17,9 @@ export function MobileSessionHeader({ id, folderPath }: { id?: string; folderPat
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-60">
           <DropdownMenuGroup>
-            <DropdownMenuItem render={<Link to="/" />}>All sessions</DropdownMenuItem>
+            <DropdownMenuItem nativeButton={false} render={<Link to="/" />}>All sessions</DropdownMenuItem>
             {sessions.filter((session) => session.folderPath === folderPath && session.id !== id).map((session) => (
-              <DropdownMenuItem key={session.id} render={<Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />}>
+              <DropdownMenuItem key={session.id} nativeButton={false} render={<Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />}>
                 {session.title}
               </DropdownMenuItem>
             ))}
@@ -32,7 +32,7 @@ export function MobileSessionHeader({ id, folderPath }: { id?: string; folderPat
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>
-            <DropdownMenuItem render={<Link to="/" />}>Close</DropdownMenuItem>
+            <DropdownMenuItem nativeButton={false} render={<Link to="/" />}>Close</DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

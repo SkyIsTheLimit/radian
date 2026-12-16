@@ -16,7 +16,7 @@ export function FolderSwitcher({
   const folders = useQuery(foldersQuery).data ?? []
   const label = folders.find((folder) => folder.path === activePath)?.name ?? 'Select a folder'
   const glyphs = <><RadianIcon name="folder" /> {label} <RadianIcon name="chevron-up" /></>
-  const list = <FolderPickerList folders={folders} activePath={activePath} onSelect={onSelect} onAddFolder={onAddFolder} />
+
   return (
     <>
       <div className="md:hidden">
@@ -25,7 +25,7 @@ export function FolderSwitcher({
           <SheetContent side="bottom" showCloseButton={false} className="flex flex-col rounded-t-[18px] p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
             <div aria-hidden="true" className="mx-auto -mt-3 h-1 w-9 rounded-full bg-border" />
             <SheetTitle>Folders</SheetTitle>
-            {list}
+            <FolderPickerList folders={folders} activePath={activePath} onSelect={onSelect} onAddFolder={onAddFolder} mobile />
           </SheetContent>
         </Sheet>
       </div>
@@ -34,7 +34,7 @@ export function FolderSwitcher({
           <PopoverTrigger render={<Button type="button" size="sm" variant="ghost" />}>{glyphs}</PopoverTrigger>
           <PopoverContent align="start" side="top" className="w-[372px] bg-card p-3.5">
             <h2 className="text-lg font-semibold">Folders</h2>
-            {list}
+            <FolderPickerList folders={folders} activePath={activePath} onSelect={onSelect} onAddFolder={onAddFolder} />
           </PopoverContent>
         </Popover>
       </div>

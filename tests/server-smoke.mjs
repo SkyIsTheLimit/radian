@@ -1,96 +1,17 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { copyFile, cp, mkdtemp, mkdir, realpath, writeFile, rm, symlink } from 'node:fs/promises'
-import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
-import { setTimeout as delay } from 'node:timers/promises'
+import { createTestHost } from './fixtures/test-host.mjs'
 
-const home = await realpath(await mkdtemp(join(tmpdir(), 'radian-fixture-')))
-const appDir = join(home, 'app')
-const root = fileURLToPath(new URL('../', import.meta.url))
-await mkdir(appDir)
-for (const file of ['src', 'package.json', 'tsconfig.json', 'vite.config.ts']) {
-  await cp(join(root, file), join(appDir, file), { recursive: file === 'src' })
-}
-await symlink(join(root, 'node_modules'), join(appDir, 'node_modules'), 'dir')
-await copyFile(join(root, 'tests/fixtures/radian-fixture-route.txt'), join(appDir, 'src/routes/api/radian-fixture.ts'))
-const project = join(home, 'project')
-const agent = join(home, 'pi')
-const heard = []
-await mkdir(project)
-await mkdir(agent)
-const max = 100
-const provider = createServer(async (req,res) => {
-  const parts = []
-  for await (const chunk of req) parts.push(chunk)
-  const request = JSON.parse(Buffer.concat(parts))
-  const message = request.messages.filter((m) => m.role === 'user').at(-1)
-  const prompt = typeof message.content === 'string' ? message.content : message.content.map((p)=>p.text).join('')
-  heard.push(prompt)
-  res.writeHead(200, { 'content-type': 'text/event-stream' })
-  const send = (delta, finish_reason=null) => res.write('data: ' + JSON.stringify({
-    id:'fixture', object:'chat.completion.chunk', created:1, model:'fixture',
-    choices:[{index:0, delta, finish_reason}],
-  }) + '\n\n')
-  send({ role:'assistant', content:'Hello ' })
-  await delay(prompt === 'hold' ? 1600 : 420)
-  if (res.destroyed) return
-  send({ content:prompt })
-  send({}, 'stop')
-  res.end('data: [DONE]\n\n')
-})
-provider.listen(0,'127.0.0.1')
-await once(provider,'listening')
-const baseUrl='http://127.0.0.1:'+provider.address().port+'/v1'
-await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture'}]} }}))
-await writeFile(join(agent,'settings.json'),JSON.stringify({ defaultProvider:'fixture', defaultModel:'fixture' }))
+const host = await createTestHost({ testRoute: true })
+const { addr, home, project, heard, boot, shutdown, waitFor } = host
 
-const portProbe = createServer()
-portProbe.listen(0, '127.0.0.1')
-await once(portProbe, 'listening')
-const port = String(portProbe.address().port)
-await new Promise((resolve) => portProbe.close(resolve))
-const addr = `http://127.0.0.1:${port}`
-let app, logs=''
 const url= addr+'/api/radian-fixture'
 async function action(action, data={}, expectedStatus=200) {
   const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,...data})})
   const body=await response.json()
   assert.equal(response.status,expectedStatus,action+' '+JSON.stringify(body))
   return body
-}
-async function boot() {
-  app=spawn(process.execPath,['node_modules/vite/bin/vite.js','dev','--host','127.0.0.1','--port',port,'--strictPort'],{
-    cwd: appDir,
-    env:{PATH:process.env.PATH, HOME:home, PI_CODING_AGENT_DIR:agent, CI:'true', TERM:'dumb'},
-    stdio:['ignore','pipe','pipe'],
-  })
-  app.stderr.on('data',data=>{logs+= data})
-  app.stdout.on('data',data=>{logs+= data})
-  for (let i=0;i<max;i++) {
-    if (app.exitCode!==null) throw new Error('Vite exited: '+logs)
-    const response=await fetch(addr).catch(()=>null)
-    if(response?.ok) return
-    await delay(100)
-  }
-  throw new Error('Vite unready: '+logs)
-}
-async function shutdown() {
-  if (app?.exitCode===null) {
-    app.kill()
-    await once(app,'exit')
-  }
-}
-async function waitFor(check) {
-  for(let i=0;i<max;i++) {
-    if(await check()) return
-    await delay(50)
-  }
-  throw new Error('Timed out')
 }
 async function events(runId, through, lastId=0) {
   const abort = new AbortController()
@@ -187,11 +108,8 @@ try {
   assert.deepEqual(JSON.parse(reopened.messagesJson).filter(m=>m.role==='user').map(m=>m.content[0].text),['one','hold','next'])
   console.log('PASS: SQLite folder persistence, Pi JSONL session discovery, native SSE replay after disconnect, and Stop without queued auto-run')
 } catch(error) {
-  console.error(logs)
+  console.error(host.logs)
   throw error
 } finally {
-  await shutdown()
-  provider.closeAllConnections()
-  provider.close()
-  await rm(home,{recursive:true,force:true})
+  await host.dispose()
 }

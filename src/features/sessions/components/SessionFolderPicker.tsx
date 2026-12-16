@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
-import { AddFolder } from '#/features/folders/components/AddFolder'
-import { FolderSwitcher } from '#/features/folders/components/FolderSwitcher'
+import { AddFolder } from '#/features/folders/components/add-folder'
+import { FolderSwitcher } from '#/features/folders/components/folder-switcher'
 import { useCreateSession } from '../mutations'
 
 export function SessionFolderPicker({ activePath }: { activePath?: string }) {

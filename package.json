@@ -11,11 +11,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:server": "node tests/server-smoke.mjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:web": "node tests/browser-smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@earendil-works/pi-coding-agent": "1.9.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@shadcn/react": "^0.3.1",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "0.10.15",
@@ -45,6 +47,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
+    "playwright": "1.66.0",
     "typescript": "^6.0.2",
     "typescript-eslint": "8.76.0",
     "vite": "^8.0.0"

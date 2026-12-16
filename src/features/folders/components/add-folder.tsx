@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Dialog, DialogContent } from '#/components/ui/dialog'
 import { Sheet, SheetContent } from '#/components/ui/sheet'
 import { useRegisterFolder } from '../mutations'
 import type { Folder } from '../queries'
-import { FolderBrowser } from './FolderBrowser'
-import { NewFolderForm } from './NewFolderForm'
+import { FolderBrowser } from './folder-browser'
+import { NewFolderForm } from './new-folder-form'
+
+const mobileViewport = '(max-width: 767px)'
+
+function subscribeToViewport(update: () => void) {
+  const media = window.matchMedia(mobileViewport)
+  media.addEventListener('change', update)
+  return () => media.removeEventListener('change', update)
+}
 
 export function AddFolder({
   renderTrigger, onFolderAdded,
@@ -14,15 +22,12 @@ export function AddFolder({
   onFolderAdded?: (folder: Folder) => void
 }) {
   const [view, setView] = useState<'closed' | 'browsing' | { creatingIn: string }>('closed')
-  const [mobile, setMobile] = useState(false)
+  const mobile = useSyncExternalStore(
+    subscribeToViewport,
+    () => window.matchMedia(mobileViewport).matches,
+    () => false,
+  )
   const register = useRegisterFolder()
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 767px)')
-    const update = () => setMobile(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
   const open = view !== 'closed'
   const close = (next: boolean) => { if (!next) setView('closed') }
   const content = (
