@@ -68,3 +68,25 @@ export const selectSessionModel = createServerFn({ method: 'POST' })
 
 export const listGlobalModels = createServerFn({ method: 'GET' })
   .handler(() => sessions.listGlobalModels())
+
+function validEntry(input: { id: string; entryId: string }) {
+  validId(input)
+  if (typeof input.entryId !== 'string' || !input.entryId) throw new Error('Invalid conversation entry.')
+  return input
+}
+
+export const listSessionBranches = createServerFn({ method: 'GET' })
+  .validator(validId)
+  .handler(({ data }) => sessions.listSessionBranches(data.id))
+
+export const previewSessionBranch = createServerFn({ method: 'GET' })
+  .validator(validEntry)
+  .handler(({ data }) => sessions.previewSessionBranch(data.id, data.entryId))
+
+export const continueSessionBranch = createServerFn({ method: 'POST' })
+  .validator(validEntry)
+  .handler(({ data }) => sessions.continueSessionBranch(data.id, data.entryId))
+
+export const forkSession = createServerFn({ method: 'POST' })
+  .validator(validEntry)
+  .handler(({ data }) => sessions.forkSession(data.id, data.entryId))

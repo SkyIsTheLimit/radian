@@ -21,6 +21,10 @@ export const Route = createFileRoute('/api/radian-fixture')({
             case 'globalModels': return Response.json(await sessions.listGlobalModels())
             case 'models': return Response.json(await sessions.listSessionModels({ data: { id: input.id } }))
             case 'selectModel': return Response.json(await sessions.selectSessionModel({ data: { id: input.id, provider: input.provider, modelId: input.modelId } }))
+            case 'branches': return Response.json(await sessions.listSessionBranches({ data: { id: input.id } }))
+            case 'preview': return Response.json(await sessions.previewSessionBranch({ data: { id: input.id, entryId: input.entryId } }))
+            case 'continue': return Response.json(await sessions.continueSessionBranch({ data: { id: input.id, entryId: input.entryId } }))
+            case 'fork': return Response.json(await sessions.forkSession({ data: { id: input.id, entryId: input.entryId } }))
             case 'stop': return Response.json(await sessions.stopRun({ data: { id: input.id } }))
             default: return new Response(null, { status: 404 })
           }
