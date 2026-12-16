@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { RadianIcon } from '#/components/RadianIcon'
 import { Button } from '#/components/ui/button'
@@ -19,7 +20,9 @@ export function Composer({
   attachments?: ReactNode
   hasAttachments?: boolean
 }) {
-  const canSend = (!!draft.trim() || hasAttachments) && !disabled && !readOnly
+  const imageHoldNotice = useId()
+  const waitingToSendImages = running && hasAttachments
+  const canSend = (!!draft.trim() || hasAttachments) && !disabled && !readOnly && !waitingToSendImages
   return (
     <div className="shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1">
@@ -30,13 +33,18 @@ export function Composer({
         }}>
           <InputGroup className="min-h-[112px] flex-col items-stretch rounded-[18px] border-border bg-card">
             {attachments}
+            {waitingToSendImages && (
+              <p id={imageHoldNotice} role="status" className="px-3 pt-2 text-xs text-muted-foreground">
+                Send this draft when the current reply ends.
+              </p>
+            )}
             <InputGroupTextarea
-              aria-label="Prompt" placeholder="Let's build something cool..."
+              aria-label="Prompt" aria-describedby={waitingToSendImages ? imageHoldNotice : undefined} placeholder="Let's build something cool..."
               rows={2} readOnly={readOnly} value={draft} onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && canSend) {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && (canSend || waitingToSendImages)) {
                   event.preventDefault()
-                  onSend()
+                  if (canSend) onSend()
                 }
               }}
               className="max-h-40 flex-1 resize-none px-3 py-2.5 text-[15px]"

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
-export async function createTestHost({ testRoute = false, holdMs = 1600, responseMs = 420 } = {}) {
+export async function createTestHost({ testRoute = false, holdMs = 1600, responseMs = 420, controlledPrompts = [] } = {}) {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'radian-fixture-workspace-with-a-long-name-')))
   const appDir = join(home, 'app')
   const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -21,6 +21,7 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   const agent = join(home, 'pi')
   const heard = []
   const heardImages = []
+  const heldReplies = new Map()
   await mkdir(project)
   await mkdir(agent)
   await writeFile(join(project, 'native-tool-fixture.txt'), 'Only the native Pi read tool can see this fixture.')
@@ -64,7 +65,15 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
       return
     }
     send({ role:'assistant', content:'Hello ' })
-    await delay(prompt === 'hold' ? holdMs : responseMs)
+    if (controlledPrompts.includes(prompt)) {
+      await new Promise((finish) => {
+        heldReplies.set(prompt, finish)
+        res.once('close', finish)
+      })
+      heldReplies.delete(prompt)
+    } else {
+      await delay(prompt === 'hold' ? holdMs : responseMs)
+    }
     if (res.destroyed) return
     send({ content:prompt })
     send({}, 'stop')
@@ -114,6 +123,11 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   }
   return {
     addr, home, project, agent, heard, heardImages, boot, shutdown, waitFor,
+    releaseReply(prompt) {
+      const finish = heldReplies.get(prompt)
+      if (!finish) throw new Error('No reply is being held for ' + prompt)
+      finish()
+    },
     get logs() { return logs },
     async dispose() {
       await shutdown()

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createTestHost } from './fixtures/test-host.mjs'
 
-const host = await createTestHost({ holdMs: 2600, responseMs: 1000 })
+const host = await createTestHost({ holdMs: 2600, responseMs: 1000, controlledPrompts: ['image-stop', 'image-finish'] })
 const { addr, heard, heardImages, project, agent, boot, waitFor } = host
 
 const output = process.env.RADIAN_CAPTURE_DIR
@@ -222,6 +222,66 @@ try {
   await phone.getByRole('button', { name: 'Send prompt', exact: true }).click()
   await phone.getByText('Hello picture', { exact: true }).waitFor()
   assert.match(heardImages.find((image) => image.prompt === 'picture')?.url ?? '', /^data:image\/png;base64,/)
+  async function keepImageDraftWhileRunning(page, surface, finish) {
+    const start = 'image-' + finish
+    const unsent = 'draft-' + finish
+    const file = surface + '-unsent.png'
+    const input = page.getByRole('textbox', { name: 'Prompt', exact: true })
+    const send = page.getByRole('button', { name: 'Send prompt', exact: true })
+    const stop = page.getByRole('button', { name: 'Stop', exact: true })
+    const notice = page.getByRole('status').filter({ hasText: 'Send this draft when the current reply ends.' })
+    const draftImage = page.getByRole('list', { name: 'Draft attachments' }).getByText(file, { exact: true })
+    const session = page.url()
+    await input.fill(start)
+    await send.click()
+    await stop.waitFor()
+    await waitFor(() => heard.includes(start))
+    if (surface === 'desktop') await page.getByRole('button', { name: 'Add', exact: true }).click()
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Add attachment', exact: true }).click()
+    await (await chooser).setFiles({ name: file, mimeType: 'image/png', buffer: attachment })
+    await draftImage.waitFor()
+    await input.fill(unsent)
+    await notice.waitFor()
+    const sendFollowUp = page.getByRole('button', { name: 'Send follow up', exact: true })
+    assert.equal(await sendFollowUp.isDisabled(), true)
+    await input.press('Enter')
+    assert.equal(await input.inputValue(), unsent)
+    assert.equal(heard.includes(unsent), false)
+    if (output) await page.screenshot({ animations: 'disabled', path: join(output, 'attachment-held-' + surface + '.png') })
+    if (finish === 'stop') await stop.click()
+    else host.releaseReply(start)
+    await stop.waitFor({ state: 'hidden' })
+    await notice.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !globalThis.document.querySelector('[aria-label="Send prompt"]')?.disabled)
+    assert.equal(heard.includes(unsent), false, 'ending a run must not auto-send an image draft')
+    assert.equal(await input.inputValue(), unsent)
+    await draftImage.waitFor()
+    await send.click()
+    await page.getByText('Hello ' + unsent, { exact: true }).waitFor()
+    assert.deepEqual(heardImages.filter(({ prompt }) => prompt === unsent), [{ prompt: unsent, url: 'data:image/png;base64,' + attachment.toString('base64') }])
+    await draftImage.waitFor({ state: 'hidden' })
+    await page.reload()
+    assert.equal(page.url(), session)
+    await page.getByText('Hello ' + unsent, { exact: true }).waitFor()
+    const attachments = page.getByRole('img', { name: 'Prompt attachment 1', exact: true })
+    await attachments.last().waitFor()
+    assert.equal(await attachments.last().getAttribute('src'), 'data:image/png;base64,' + attachment.toString('base64'))
+    assert.equal(heard.filter((prompt) => prompt === unsent).length, 1)
+    const sessions = join(agent, 'sessions')
+    const files = (await readdir(sessions, { recursive: true })).filter((file) => file.endsWith('.jsonl'))
+    const entries = (await Promise.all(files.map((file) => readFile(join(sessions, file), 'utf8'))))
+      .flatMap((file) => file.trim().split('\n').map((line) => JSON.parse(line)))
+    const native = entries.filter(({ message }) => message?.role === 'user' &&
+      message.content.some(({ type, text }) => type === 'text' && text === unsent))
+    assert.equal(native.length, 1)
+    assert.deepEqual(native[0].message.content.find(({ type }) => type === 'image'),
+      { type: 'image', mimeType: 'image/png', data: attachment.toString('base64') })
+  }
+
+  await keepImageDraftWhileRunning(desktop, 'desktop', 'stop')
+  await phone.reload()
+  await keepImageDraftWhileRunning(phone, 'mobile', 'finish')
   assert.deepEqual(errors, [], 'no browser runtime errors')
   console.log('PASS: desktop and mobile responsive overlay flows, folder registration, folderless and inherited drafts, Pi browser streaming and phone reload, Stop recovery')
 } catch(error) {
