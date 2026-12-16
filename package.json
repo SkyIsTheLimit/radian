@@ -12,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.9.1",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "0.10.15",
     "@tanstack/react-router": "1.171.0",

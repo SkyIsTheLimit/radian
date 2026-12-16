@@ -1,0 +1,152 @@
+import { randomUUID } from 'node:crypto'
+import type { AgentSession } from '@earendil-works/pi-coding-agent'
+import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
+import { discoverPiSessions, getLivePiSession, newPiSession, resumePiSession } from '../pi/pi.server'
+
+const opening = new Map<string, Promise<AgentSession>>()
+
+type RunListener = (json: string, index: number) => void
+
+interface ActiveRun {
+  id: string
+  active: boolean
+  events: string[]
+  nextIndex: number
+  listeners: Set<RunListener>
+}
+
+const runs = new Map<string, ActiveRun>()
+const latestRuns = new Map<string, ActiveRun>()
+
+export function subscribeToRun(id: string, after: number, listener: RunListener) {
+  const run = runs.get(id)
+  if (!run) return
+  const firstIndex = run.nextIndex - run.events.length
+  run.events.forEach((event, offset) => {
+    const index = firstIndex + offset
+    if (index > after) listener(event, index)
+  })
+  run.listeners.add(listener)
+  return () => { run.listeners.delete(listener) }
+}
+
+async function discover() {
+  return (await Promise.all(listFolders().map(async ({ path }) => {
+    const entries = await discoverPiSessions(path)
+    return entries.filter((entry) => entry.cwd === path)
+  }))).flat().sort((left, right) => right.modified.valueOf() - left.modified.valueOf())
+}
+
+export async function listSessions() {
+  const saved = await discover()
+  return saved.map((entry) => ({
+    id: entry.id,
+    folderPath: entry.cwd,
+    title: entry.name || entry.firstMessage.slice(0, 80) || 'New session',
+    preview: entry.firstMessage.slice(0, 160),
+    updatedAt: entry.modified.toISOString(),
+    isStreaming: latestRuns.get(entry.id)?.active ?? false,
+  }))
+}
+
+export async function createSession(folderPath: string) {
+  const cwd = await requireRegisteredFolder(folderPath)
+  const session = await newPiSession(cwd)
+  return snapshot(session)
+}
+
+export async function openSession(id: string) {
+  return snapshot(await resolveSession(id))
+}
+
+async function resolveSession(id: string): Promise<AgentSession> {
+  const live = getLivePiSession(id)
+  if (live) return live
+  const pending = opening.get(id)
+  if (pending) return pending
+
+  const request = (async () => {
+    const entry = (await discover()).find((candidate) => candidate.id === id)
+    if (!entry) throw new Error('Session not found in your registered folders.')
+    const cwd = await requireRegisteredFolder(entry.cwd)
+    const session = await resumePiSession(entry.path, cwd)
+    if (session.sessionId !== id) throw new Error('The saved session has changed.')
+    return session
+  })()
+  opening.set(id, request)
+  try {
+    return await request
+  } finally {
+    opening.delete(id)
+  }
+}
+
+function snapshot(session: AgentSession) {
+  const run = latestRuns.get(session.sessionId)
+  return {
+    id: session.sessionId,
+    folderPath: session.sessionManager.getCwd(),
+    messagesJson: JSON.stringify(session.messages.filter((message) => message.role !== 'system')),
+    isStreaming: run?.active ?? false,
+    runId: run?.active ? run.id : null,
+  }
+}
+
+export async function sendPrompt(id: string, prompt: string) {
+  const session = await resolveSession(id)
+  const current = latestRuns.get(id)
+  if (current?.active) {
+    await session.prompt(prompt, { streamingBehavior: 'followUp' })
+    return { accepted: true as const, runId: current.id }
+  }
+
+  const run: ActiveRun = { id: randomUUID(), active: true, events: [], nextIndex: 1, listeners: new Set() }
+  if (current) runs.delete(current.id)
+  runs.set(run.id, run)
+  latestRuns.set(id, run)
+
+  const unsubscribe = session.subscribe((event) => {
+    let json: string
+    try {
+      json = JSON.stringify(event)
+    } catch {
+      // Extension-defined data can be non-JSON. It must not interrupt Pi.
+      return
+    }
+    const index = run.nextIndex++
+    run.events.push(json)
+    // Reconnect catches the recent tail; the session snapshot remains the history source.
+    if (run.events.length > 512) run.events.shift()
+    for (const listener of run.listeners) listener(json, index)
+  })
+  const settle = () => {
+    run.active = false
+    unsubscribe()
+  }
+
+  // Pi's prompt promise lasts the whole run; acknowledge via its native preflight callback.
+  return new Promise<{ accepted: true; runId: string | null }>((resolve, reject) => {
+    void session.prompt(prompt, {
+      streamingBehavior: 'followUp',
+      preflightResult: (disposition) => resolve({
+        accepted: true, runId: disposition === 'started' ? run.id : null,
+      }),
+    }).then(
+      () => {
+        settle()
+        resolve({ accepted: true, runId: null })
+      },
+      (error: unknown) => {
+        settle()
+        reject(error)
+      },
+    )
+  })
+}
+
+export async function stopRun(id: string) {
+  const session = await resolveSession(id)
+  const pending = session.clearQueue()
+  await session.abort()
+  return { pending: [...pending.steering, ...pending.followUp] }
+}
