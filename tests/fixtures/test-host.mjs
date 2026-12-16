@@ -22,6 +22,7 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   const heard = []
   await mkdir(project)
   await mkdir(agent)
+  await writeFile(join(project, 'native-tool-fixture.txt'), 'Only the native Pi read tool can see this fixture.')
   const max = 100
   const provider = createServer(async (req,res) => {
     const parts = []
@@ -40,6 +41,24 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
       id:'fixture', object:'chat.completion.chunk', created:1, model:'fixture',
       choices:[{index:0, delta, finish_reason}],
     }) + '\n\n')
+    if (prompt === 'trace') {
+      const result = request.messages.find((entry) => entry.role === 'tool' && entry.tool_call_id === 'fixture-read')
+      if (!result) {
+        send({ role: 'assistant', content: 'I’ll check the fixture.' })
+        send({ tool_calls: [{
+          index: 0,
+          id: 'fixture-read',
+          type: 'function',
+          function: { name: 'read', arguments: JSON.stringify({ path: 'native-tool-fixture.txt' }) },
+        }] })
+        send({}, 'tool_calls')
+      } else {
+        send({ role: 'assistant', content: 'Native fixture reviewed.' })
+        send({}, 'stop')
+      }
+      res.end('data: [DONE]\n\n')
+      return
+    }
     send({ role:'assistant', content:'Hello ' })
     await delay(prompt === 'hold' ? holdMs : responseMs)
     if (res.destroyed) return
