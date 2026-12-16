@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentSession, AgentSessionEvent, RpcExtensionUIResponse } from '@earendil-works/pi-coding-agent'
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
-import { discoverPiSessions, getLivePiSession, listGlobalPiModels, listPiModels, newPiSession, resumePiSession, selectPiModel } from '../pi/pi.server'
+import {
+  discoverPiSessions, forkPiSession, getLivePiSession, getPiBranchState, getPiConversationEntry,
+  listGlobalPiModels, listPiModels, newPiSession, projectPiBranch, readPiBranchState, resumePiSession, selectPiModel,
+} from '../pi/pi.server'
 import { bindPiInput, cancelPiInputs, pendingPiInputs, respondToPiInput } from '../pi/extension-input.server'
 import type { PiInput } from '../pi/extension-input.server'
 
 import { validatePromptImages } from './prompt-images.server'
 
 const opening = new Map<string, Promise<AgentSession>>()
+const forking = new Map<string, Promise<unknown>>()
 const drafts = new Map<string, { folderPath: string; updatedAt: string }>()
 
 type RunListener = (json: string, index: number) => void
@@ -87,10 +91,11 @@ export async function createSession(folderPath: string, model?: { provider: stri
 }
 
 export async function openSession(id: string) {
-  return snapshot(await resolveSession(id))
+  return snapshot(getLivePiSession(id) ?? await resolveSession(id))
 }
 
 async function resolveSession(id: string): Promise<AgentSession> {
+  await forking.get(id)?.catch(() => undefined)
   const live = getLivePiSession(id)
   if (live) return live
   const pending = opening.get(id)
@@ -203,7 +208,7 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
 }
 
 export async function stopRun(id: string) {
-  const session = await resolveSession(id)
+  const session = getLivePiSession(id) ?? await resolveSession(id)
   const run = latestRuns.get(id)
   if (!run?.active) return { pending: [] }
   run.stopping = true
@@ -216,8 +221,10 @@ export async function stopRun(id: string) {
 }
 
 export async function answerInput(id: string, response: RpcExtensionUIResponse) {
-  const session = await resolveSession(id)
-  return { accepted: respondToPiInput(session, response) }
+  // A Pi hook can ask for input during a fork. Reply to the old live session
+  // without waiting for that same fork to settle.
+  const session = getLivePiSession(id)
+  return { accepted: !!session && respondToPiInput(session, response) }
 }
 
 
@@ -231,4 +238,72 @@ export async function selectSessionModel(id: string, provider: string, modelId: 
 
 export function listGlobalModels() {
   return listGlobalPiModels()
+}
+
+async function readBranchState(id: string) {
+  const live = getLivePiSession(id)
+  if (live) return getPiBranchState(live)
+  const entry = (await discover()).find((candidate) => candidate.id === id)
+  if (!entry) throw new Error('Session not found in your registered folders.')
+  const cwd = await requireRegisteredFolder(entry.cwd)
+  return readPiBranchState(entry.path, id, cwd)
+}
+
+export async function listSessionBranches(id: string) {
+  const { entries, leafId } = await readBranchState(id)
+  return {
+    id,
+    activeLeafId: leafId,
+    entries: entries.map((entry) => ({
+      id: entry.id,
+      parentId: entry.parentId,
+      type: entry.type,
+      role: entry.type === 'message' ? entry.message.role : null,
+      timestamp: entry.timestamp,
+    })),
+    ...projectPiBranch(entries, leafId),
+  }
+}
+
+export async function previewSessionBranch(id: string, entryId: string) {
+  const { entries, leafId } = await readBranchState(id)
+  const entry = getPiConversationEntry(entries, entryId)
+  return {
+    id,
+    entryId,
+    activeLeafId: leafId,
+    ...projectPiBranch(entries, entry.id),
+  }
+}
+
+export async function continueSessionBranch(id: string, entryId: string) {
+  const session = await resolveSession(id)
+  getPiConversationEntry(session.sessionManager.getEntries(), entryId)
+  const result = await session.navigateTree(entryId)
+  if (result.cancelled) return { cancelled: true as const }
+  return {
+    cancelled: false as const,
+    session: snapshot(session),
+    activeLeafId: session.sessionManager.getLeafId(),
+    draft: result.editorText ?? null,
+  }
+}
+
+export async function forkSession(id: string, entryId: string) {
+  const source = await resolveSession(id)
+  if (forking.has(id)) throw new Error('This session is already being forked.')
+  if (pendingPiInputs(source).length) throw new Error('Answer or stop the current input request before forking.')
+  const request = forkPiSession(source, entryId)
+  forking.set(id, request)
+  try {
+    const result = await request
+    if (result.cancelled) return result
+    const { session, isPersisted, draft } = result
+    if (!isPersisted) {
+      drafts.set(session.sessionId, { folderPath: session.sessionManager.getCwd(), updatedAt: new Date().toISOString() })
+    }
+    return { cancelled: false as const, session: snapshot(session), isPersisted, draft }
+  } finally {
+    forking.delete(id)
+  }
 }

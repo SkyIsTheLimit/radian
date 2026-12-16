@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AgentSessionEvent, RpcExtensionUIRequest } from '@earendil-works/pi-coding-agent'
 import { useQueryClient } from '@tanstack/react-query'
 import { sessionQuery, sessionsQuery } from '../../queries'
+import { sessionBranchesQuery } from '../../branches/branch-queries'
 
 type LiveMessage = Extract<AgentSessionEvent, { type: 'message_end' }>['message']
 type RunState = { id: string; messages: LiveMessage[] }
@@ -35,6 +36,7 @@ export function useRunEvents(sessionId: string, runId: string | null | undefined
         source.close()
         void client.invalidateQueries({ queryKey: sessionQuery(sessionId).queryKey })
         void client.invalidateQueries({ queryKey: sessionsQuery.queryKey })
+        void client.invalidateQueries({ queryKey: sessionBranchesQuery(sessionId).queryKey })
       }
     }
     source.onerror = () => {
