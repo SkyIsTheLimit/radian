@@ -6,6 +6,8 @@
 
 <p align="center">The pi coding agent, now with 57.3° more chill.</p>
 
+<p align="center">A web client for <a href="https://pi.dev/">pi.dev</a> that lets you manage your coding sessions from anywhere over your tailnet.</p>
+
 <p align="center">
   <a href="./docs/images/desktop.png"><img src="./docs/images/desktop.png" alt="Radian on desktop" width="430"></a>
   <a href="./docs/images/mobile.png"><img src="./docs/images/mobile.png" alt="Radian on mobile" width="125"></a>
