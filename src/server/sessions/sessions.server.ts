@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
-import { discoverPiSessions, getLivePiSession, newPiSession, resumePiSession } from '../pi/pi.server'
+import { discoverPiSessions, getLivePiSession, listPiModels, newPiSession, resumePiSession, selectPiModel } from '../pi/pi.server'
 
 const opening = new Map<string, Promise<AgentSession>>()
 const drafts = new Map<string, { folderPath: string; updatedAt: string }>()
@@ -175,4 +175,13 @@ export async function stopRun(id: string) {
   const pending = session.clearQueue()
   await session.abort()
   return { pending: [...pending.steering, ...pending.followUp] }
+}
+
+
+export async function listSessionModels(id: string) {
+  return listPiModels(await resolveSession(id))
+}
+
+export async function selectSessionModel(id: string, provider: string, modelId: string) {
+  return selectPiModel(await resolveSession(id), provider, modelId)
 }

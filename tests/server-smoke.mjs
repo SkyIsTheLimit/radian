@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { createTestHost } from './fixtures/test-host.mjs'
 
 const host = await createTestHost({ testRoute: true })
-const { addr, home, project, heard, boot, shutdown, waitFor } = host
+const { addr, home, project, agent, heard, boot, shutdown, waitFor } = host
 
 const url= addr+'/api/radian-fixture'
 async function action(action, data={}, expectedStatus=200) {
@@ -57,6 +58,18 @@ try {
   const folder=await action('register',{path:project})
   await action('register',{path:project})
   assert.deepEqual(await action('folders'),[folder])
+  await mkdir(join(project,'.pi/extensions'), { recursive: true })
+  await mkdir(join(project,'.pi/skills/example'), { recursive: true })
+  await mkdir(join(agent,'prompts'), { recursive: true })
+  await writeFile(join(project,'.pi/extensions/project-example.ts'), 'throw new Error("Inspection must not execute this")')
+  await writeFile(join(project,'.pi/skills/example/SKILL.md'), '---\nname: example\ndescription: fixture\n---\nPRIVATE-SKILL-CONTENTS')
+  await writeFile(join(agent,'prompts/global-example.md'), 'PRIVATE-PROMPT-CONTENTS')
+  await action('settings', { path: home }, 400)
+  const resources = await action('settings', { path: project })
+  assert.deepEqual(resources.extensions, [{ name:'project-example', scope:'project', status:'configured' }])
+  assert.deepEqual(resources.skills, [{ name:'example', scope:'project', status:'configured' }])
+  assert.deepEqual(resources.prompts, [{ name:'global-example', scope:'global', status:'configured' }])
+  assert(!JSON.stringify(resources).includes('PRIVATE'))
   const created=await action('create',{path:project})
   assert.equal(created.folderPath,project)
   assert.deepEqual(JSON.parse(created.messagesJson),[])
@@ -65,6 +78,13 @@ try {
   assert.equal(draftRows[0].id, created.id)
   assert.equal(draftRows[0].folderPath, project)
   const id=created.id
+  const models = await action('models', { id })
+  assert.deepEqual(models.current, { provider:'fixture', id:'fixture' })
+  assert(models.models.some((model) => model.provider === 'fixture' && model.id === 'alternate'))
+  assert(!JSON.stringify(models).includes('test-not-a-secret'))
+  await action('selectModel', { id, provider:'fixture', modelId:'missing' }, 400)
+  const selected = await action('selectModel', { id, provider:'fixture', modelId:'alternate' })
+  assert.deepEqual(selected.current, { provider:'fixture', id:'alternate' })
   const first=await action('send',{id,prompt:'one'})
   assert.notEqual(first.runId,id)
   const partial=await events(first.runId,'message_update')
@@ -123,6 +143,9 @@ try {
   assert.equal(database.prepare('SELECT path FROM folders').get().path, project)
   database.close()
   const reopened=await action('open',{id})
+  assert.deepEqual((await action('models', { id })).current, { provider:'fixture', id:'alternate' })
+  const newDraft = await action('create', { path:project })
+  assert.deepEqual((await action('models', { id:newDraft.id })).current, { provider:'fixture', id:'fixture' })
   assert.equal(reopened.id,id)
   assert.equal(reopened.folderPath,project)
   assert.equal(reopened.runFailed, true)
