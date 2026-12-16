@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 204" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 792 228" role="img" aria-labelledby="title description">
   <title id="title">How Radian works</title>
   <desc id="description">Mobile and desktop browsers send HTTP requests to Radian. Radian streams Pi events back to each browser over SSE. Radian and the local Pi coding agent are both inside Your computer, linked through the Pi SDK.</desc>
   <style>
-    .diagram { font-family: system-ui, sans-serif; font-size: 15px; fill: #263645; }
+    .diagram { font-family: system-ui, sans-serif; font-size: 16px; fill: #263645; }
     .boundary { fill: #f7fafc; stroke: #99a6b0; }
     .box { fill: #e0e7ed; stroke: #6d7e8d; }
     .radian { fill: #d8ecfc; stroke: #1876bd; }
@@ -11,7 +11,6 @@
     .arrow { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
     .node { font-weight: 700; }
     .label { font-weight: 500; }
-    .label-back { fill: #fff; }
     @media (prefers-color-scheme: dark) {
       .diagram { fill: #e6edf4; }
       .boundary { fill: #111c28; stroke: #8192a2; }
@@ -19,41 +18,38 @@
       .radian { fill: #123f61; stroke: #6bbaf3; }
       .request { color: #acb9c5; }
       .stream { color: #79c6fc; }
-      .label-back { fill: #202d3a; }
     }
   </style>
 
   <g class="diagram">
-    <rect class="boundary" x="247" y="29" width="455" height="165" rx="5" stroke-width="1.5" />
-    <text class="node" x="247" y="21">Your computer</text>
+    <rect class="boundary" x="391" y="30" width="393" height="189" rx="5" stroke-width="1.5" />
+    <text class="node" x="391" y="21">Your computer</text>
 
     <g class="request arrow">
-      <path d="M141 68 341 89m-9-7 9 7-10 5" />
-      <path d="M141 135 341 109m-10-5 10 5-9 7" />
-      <path d="M455 109h45m-8-6 8 6-8 6m-29-12-8 6 8 6" />
+      <path d="M153 77 412 101m-9-7 9 7-10 5" />
+      <path d="M153 144 412 128m-10-5 10 5-9 7" />
+      <path d="M532 120h58m-8-6 8 6-8 6m-42-12-8 6 8 6" />
     </g>
     <g class="stream arrow">
-      <path d="M341 103 141 84m9 7-9-7 10-5" />
-      <path d="M341 126 141 151m10 5-10-5 9-7" />
+      <path d="M412 114 153 95m9 7-9-7 10-5" />
+      <path d="M412 141 153 162m10 5-10-5 9-7" />
     </g>
 
     <g class="label" text-anchor="middle">
-      <rect class="label-back" x="171" y="57" width="126" height="25" rx="4" />
-      <text x="234" y="75">HTTP requests</text>
-      <rect class="label-back" x="148" y="91" width="186" height="25" rx="4" />
-      <text x="241" y="109">Streams Pi events (SSE)</text>
-      <text x="477" y="96">Pi SDK</text>
+      <text class="request" x="272" y="65" fill="currentColor">HTTP requests</text>
+      <text class="stream" x="272" y="181" fill="currentColor">Streams Pi events (SSE)</text>
+      <text x="561" y="101">Pi SDK</text>
     </g>
 
     <g class="node" text-anchor="middle" dominant-baseline="middle">
-      <rect class="box" x="8" y="51" width="128" height="55" rx="4" stroke-width="1.5" />
-      <text x="72" y="79">Mobile browser</text>
-      <rect class="box" x="8" y="117" width="128" height="55" rx="4" stroke-width="1.5" />
-      <text x="72" y="137"><tspan x="72">Desktop</tspan><tspan x="72" dy="17">browser</tspan></text>
-      <rect class="radian" x="347" y="81" width="102" height="56" rx="4" stroke-width="1.5" />
-      <text x="398" y="109">Radian</text>
-      <rect class="box" x="505" y="81" width="185" height="56" rx="4" stroke-width="1.5" />
-      <text x="597.5" y="109">Local Pi coding agent</text>
+      <rect class="box" x="8" y="59" width="139" height="55" rx="4" stroke-width="1.5" />
+      <text x="77.5" y="86.5">Mobile browser</text>
+      <rect class="box" x="8" y="126" width="139" height="55" rx="4" stroke-width="1.5" />
+      <text x="77.5" y="144.5"><tspan x="77.5">Desktop</tspan><tspan x="77.5" dy="17">browser</tspan></text>
+      <rect class="radian" x="418" y="92" width="108" height="56" rx="4" stroke-width="1.5" />
+      <text x="472" y="120">Radian</text>
+      <rect class="box" x="596" y="92" width="176" height="56" rx="4" stroke-width="1.5" />
+      <text x="684" y="111"><tspan x="684">Local Pi</tspan><tspan x="684" dy="18">coding agent</tspan></text>
     </g>
   </g>
 </svg>
