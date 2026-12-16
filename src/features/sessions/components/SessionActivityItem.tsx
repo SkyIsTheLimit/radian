@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Alert } from '#/components/ui/alert'
 import { RadianIcon } from '#/components/RadianIcon'
 import { formatSessionTime } from '../format-session-time'
 import { SessionStatusIndicator } from './SessionStatusIndicator'
@@ -21,6 +22,11 @@ export function SessionActivityItem({ session }: { session: SessionRow }) {
         {formatSessionTime(session.updatedAt)} <span aria-hidden="true">·</span>
         <RadianIcon name="folder-small" /> {folderName}
       </span>
+      {session.pendingQuestion && (
+        <Alert role="presentation" className="flex items-center gap-2 border-border bg-card md:max-w-[354px]">
+          <RadianIcon name="pending-question" className="shrink-0" /> {session.pendingQuestion}
+        </Alert>
+      )}
     </Link>
   )
 }

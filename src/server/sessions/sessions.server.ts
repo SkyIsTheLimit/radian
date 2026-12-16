@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import type { AgentSession } from '@earendil-works/pi-coding-agent'
+import type { AgentSession, AgentSessionEvent, RpcExtensionUIResponse } from '@earendil-works/pi-coding-agent'
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
 import { discoverPiSessions, getLivePiSession, listGlobalPiModels, listPiModels, newPiSession, resumePiSession, selectPiModel } from '../pi/pi.server'
+import { bindPiInput, cancelPiInputs, pendingPiInputs, respondToPiInput } from '../pi/extension-input.server'
+import type { PiInput } from '../pi/extension-input.server'
 
 import { validatePromptImages } from './prompt-images.server'
 
@@ -13,6 +15,8 @@ type RunListener = (json: string, index: number) => void
 interface ActiveRun {
   id: string
   active: boolean
+  stopping?: boolean
+  finished?: Promise<void>
   events: string[]
   nextIndex: number
   listeners: Set<RunListener>
@@ -61,6 +65,7 @@ export async function listSessions() {
     updatedAt: entry.modified.toISOString(),
     isStreaming: latestRuns.get(entry.id)?.active ?? false,
     runFailed: runFailed(getLivePiSession(entry.id)),
+    pendingQuestion: pendingPiInputs(getLivePiSession(entry.id))[0]?.title ?? null,
   }))
   for (const row of rows) drafts.delete(row.id)
   for (const [id, draft] of drafts) {
@@ -68,6 +73,7 @@ export async function listSessions() {
       id, ...draft, title: 'New session', preview: '',
       isStreaming: latestRuns.get(id)?.active ?? false,
       runFailed: false,
+      pendingQuestion: pendingPiInputs(getLivePiSession(id))[0]?.title ?? null,
     })
   }
   return rows.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
@@ -115,6 +121,7 @@ function snapshot(session: AgentSession) {
     isStreaming: run?.active ?? false,
     runFailed: runFailed(session),
     runId: run?.active ? run.id : null,
+    pendingInput: pendingPiInputs(session),
   }
 }
 
@@ -128,6 +135,9 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
     if (!session.model?.input.includes('image')) throw new Error('Choose a model that supports images.')
   }
   if (current?.active) {
+    if (!session.isStreaming || pendingPiInputs(session).length) {
+      throw new Error('Answer or stop the current request before sending another prompt.')
+    }
     await session.prompt(prompt, { streamingBehavior: 'followUp' })
     return { accepted: true as const, runId: current.id }
   }
@@ -137,7 +147,7 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
   runs.set(run.id, run)
   latestRuns.set(id, run)
 
-  const unsubscribe = session.subscribe((event) => {
+  function publish(event: AgentSessionEvent | PiInput) {
     // Pi settles only after its steering/follow-up queues and pre-settle work drain.
     if (event.type === 'agent_settled') run.active = false
     let json: string
@@ -152,38 +162,55 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
     // Reconnect catches the recent tail; the session snapshot remains the history source.
     if (run.events.length > 512) run.events.shift()
     for (const listener of run.listeners) listener(json, index)
-  })
+  }
+  const unsubscribe = session.subscribe(publish)
   const settle = () => {
     run.active = false
     unsubscribe()
   }
 
-  // Pi's prompt promise lasts the whole run; acknowledge via its native preflight callback.
+  // Binding/startup hooks can ask before Pi's SDK prompt acknowledgement exists.
   return new Promise<{ accepted: true; runId: string | null }>((resolve, reject) => {
-    void session.prompt(prompt, {
-      streamingBehavior: 'followUp',
-      ...(images.length ? { images } : {}),
-      preflightResult: (disposition) => resolve({
-        accepted: true, runId: disposition === 'started' ? run.id : null,
-      }),
-    }).then(
-      () => {
-        settle()
+    run.finished = (async () => {
+      try {
+        await bindPiInput(session, (request) => {
+          if (!run.active || run.stopping) {
+            cancelPiInputs(session)
+            return
+          }
+          publish(request)
+          resolve({ accepted: true, runId: run.id })
+        })
+        if (!run.stopping) await session.prompt(prompt, {
+          streamingBehavior: 'followUp',
+          preflightResult: (disposition) => resolve({ accepted: true, runId: disposition === 'started' ? run.id : null }),
+        })
         resolve({ accepted: true, runId: null })
-      },
-      (error: unknown) => {
-        settle()
+      } catch (error) {
         reject(error)
-      },
-    )
+      } finally {
+        cancelPiInputs(session)
+        settle()
+      }
+    })()
   })
 }
 
 export async function stopRun(id: string) {
   const session = await resolveSession(id)
+  const run = latestRuns.get(id)
+  if (run) run.stopping = true
   const pending = session.clearQueue()
-  await session.abort()
+  const abort = session.abort()
+  cancelPiInputs(session)
+  await abort
+  await run?.finished
   return { pending: [...pending.steering, ...pending.followUp] }
+}
+
+export async function answerInput(id: string, response: RpcExtensionUIResponse) {
+  const session = await resolveSession(id)
+  return { accepted: respondToPiInput(session, response) }
 }
 
 

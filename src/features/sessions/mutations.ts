@@ -1,7 +1,8 @@
 import { promptImages } from './conversation/attachment-draft'
 import type { ImageDraft } from './conversation/attachment-draft'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createSession, selectSessionModel, sendPrompt, stopRun } from '#/server/sessions/sessions.functions'
+import type { RpcExtensionUIResponse } from '@earendil-works/pi-coding-agent'
+import { answerInput, createSession, selectSessionModel, sendPrompt, stopRun } from '#/server/sessions/sessions.functions'
 import { sessionModelsQuery, sessionQuery, sessionsQuery } from './queries'
 
 export function useCreateSession(model?: { provider: string; modelId: string }) {
@@ -47,6 +48,19 @@ export function useSelectSessionModel(id: string) {
       selectSessionModel({ data: { id, provider, modelId } }),
     onSuccess: (catalog) => {
       client.setQueryData(sessionModelsQuery(id).queryKey, catalog)
+    },
+  })
+}
+
+export function useAnswerInput(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (response: RpcExtensionUIResponse) => answerInput({ data: { id, response } }),
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: sessionQuery(id).queryKey }),
+        client.invalidateQueries({ queryKey: sessionsQuery.queryKey }),
+      ])
     },
   })
 }

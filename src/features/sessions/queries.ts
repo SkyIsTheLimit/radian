@@ -11,6 +11,7 @@ export function sessionQuery(id: string) {
   return queryOptions({
     queryKey: ['session', id],
     queryFn: () => openSession({ data: { id } }),
+    refetchInterval: (query) => query.state.data?.pendingInput.length ? 1_000 : false,
   })
 }
 

@@ -1,3 +1,4 @@
+import type { RpcExtensionUIResponse } from '@earendil-works/pi-coding-agent'
 import { createServerFn } from '@tanstack/react-start'
 import * as sessions from './sessions.server'
 
@@ -23,6 +24,21 @@ export const openSession = createServerFn({ method: 'POST' })
   .handler(({ data }) => sessions.openSession(data.id))
 
 export type PromptImage = { type: 'image'; mimeType: string; data: string }
+
+export const answerInput = createServerFn({ method: 'POST' })
+  .validator((input: { id: string; response: RpcExtensionUIResponse }) => {
+    validId(input)
+    const response = input.response
+    if (!response || response.type !== 'extension_ui_response' || typeof response.id !== 'string') {
+      throw new Error('Invalid response.')
+    }
+    const fields = Number('cancelled' in response) + Number('confirmed' in response) + Number('value' in response)
+    if (fields !== 1 || ('cancelled' in response && response.cancelled !== true)
+      || ('confirmed' in response && typeof response.confirmed !== 'boolean')
+      || ('value' in response && typeof response.value !== 'string')) throw new Error('Invalid response.')
+    return input
+  })
+  .handler(({ data }) => sessions.answerInput(data.id, data.response))
 
 export const sendPrompt = createServerFn({ method: 'POST' })
   .validator((input: { id: string; prompt: string; images?: PromptImage[] }) => {
