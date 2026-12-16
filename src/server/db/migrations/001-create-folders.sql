@@ -1,0 +1,1 @@
+CREATE TABLE folders (path TEXT PRIMARY KEY) STRICT;

@@ -4,6 +4,7 @@ import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
 import { discoverPiSessions, getLivePiSession, newPiSession, resumePiSession } from '../pi/pi.server'
 
 const opening = new Map<string, Promise<AgentSession>>()
+const drafts = new Map<string, { folderPath: string; updatedAt: string }>()
 
 type RunListener = (json: string, index: number) => void
 
@@ -39,7 +40,7 @@ async function discover() {
 
 export async function listSessions() {
   const saved = await discover()
-  return saved.map((entry) => ({
+  const rows = saved.map((entry) => ({
     id: entry.id,
     folderPath: entry.cwd,
     title: entry.name || entry.firstMessage.slice(0, 80) || 'New session',
@@ -47,11 +48,20 @@ export async function listSessions() {
     updatedAt: entry.modified.toISOString(),
     isStreaming: latestRuns.get(entry.id)?.active ?? false,
   }))
+  for (const row of rows) drafts.delete(row.id)
+  for (const [id, draft] of drafts) {
+    rows.push({
+      id, ...draft, title: 'New session', preview: '',
+      isStreaming: latestRuns.get(id)?.active ?? false,
+    })
+  }
+  return rows.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
 }
 
 export async function createSession(folderPath: string) {
   const cwd = await requireRegisteredFolder(folderPath)
   const session = await newPiSession(cwd)
+  drafts.set(session.sessionId, { folderPath: cwd, updatedAt: new Date().toISOString() })
   return snapshot(session)
 }
 

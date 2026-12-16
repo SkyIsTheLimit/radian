@@ -1,0 +1,28 @@
+import { createFileRoute } from '@tanstack/react-router'
+import * as folders from '#/server/folders/folders.functions'
+import * as sessions from '#/server/sessions/sessions.functions'
+export const Route = createFileRoute('/api/radian-fixture')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const input = await request.json()
+        try {
+          switch (input.action) {
+            case 'register': return Response.json(await folders.registerFolder({ data: { path: input.path } }))
+            case 'browse': return Response.json(await folders.browseFolder({ data: { path: input.path } }))
+            case 'mkdir': return Response.json(await folders.createFolder({ data: { parentPath: input.path, name: input.name } }))
+            case 'folders': return Response.json(await folders.listFolders())
+            case 'list': return Response.json(await sessions.listSessions())
+            case 'create': return Response.json(await sessions.createSession({ data: { folderPath: input.path } }))
+            case 'open': return Response.json(await sessions.openSession({ data: { id: input.id } }))
+            case 'send': return Response.json(await sessions.sendPrompt({ data: { id: input.id, prompt: input.prompt } }))
+            case 'stop': return Response.json(await sessions.stopRun({ data: { id: input.id } }))
+            default: return new Response(null, { status: 404 })
+          }
+        } catch (error) {
+          return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 })
+        }
+      },
+    },
+  },
+})

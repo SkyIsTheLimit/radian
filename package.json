@@ -9,7 +9,8 @@
     "dev": "vite dev --host --port 3000",
     "generate-routes": "vite build",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:server": "node tests/server-smoke.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.9.1",

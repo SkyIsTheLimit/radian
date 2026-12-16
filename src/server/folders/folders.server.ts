@@ -1,19 +1,7 @@
 import { mkdir, readdir, realpath, stat } from 'node:fs/promises'
-import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
-
-let db: DatabaseSync | undefined
-
-function database() {
-  if (db) return db
-  const directory = join(homedir(), '.radian')
-  mkdirSync(directory, { recursive: true, mode: 0o700 })
-  db = new DatabaseSync(join(directory, 'db.sqlite'))
-  db.exec('CREATE TABLE IF NOT EXISTS folders (path TEXT PRIMARY KEY) STRICT')
-  return db
-}
+import { database } from '../db/db.server'
 
 function folder(path: string) {
   return { path, name: basename(path) || path }
