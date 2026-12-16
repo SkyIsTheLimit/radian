@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
-export async function createTestHost({ testRoute = false, holdMs = 1600, responseMs = 420 } = {}) {
+export async function createTestHost({ testRoute = false, holdMs = 1600, responseMs = 420, controlledPrompts = [] } = {}) {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'radian-fixture-workspace-with-a-long-name-')))
   const appDir = join(home, 'app')
   const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -20,6 +20,8 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   const project = join(home, 'project')
   const agent = join(home, 'pi')
   const heard = []
+  const heardImages = []
+  const heldReplies = new Map()
   await mkdir(project)
   await mkdir(agent)
   await writeFile(join(project, 'native-tool-fixture.txt'), 'Only the native Pi read tool can see this fixture.')
@@ -31,6 +33,9 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
     const message = request.messages.filter((m) => m.role === 'user').at(-1)
     const prompt = typeof message.content === 'string' ? message.content : message.content.map((p)=>p.text).join('')
     heard.push(prompt)
+    if (Array.isArray(message.content)) {
+      heardImages.push(...message.content.filter((part) => part.type === 'image_url').map((part) => ({ prompt, url: part.image_url.url })))
+    }
     if (prompt === 'fail') {
       res.writeHead(400, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: { message: 'Fixture refused this prompt.' } }))
@@ -60,7 +65,15 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
       return
     }
     send({ role:'assistant', content:'Hello ' })
-    await delay(prompt === 'hold' ? holdMs : responseMs)
+    if (controlledPrompts.includes(prompt)) {
+      await new Promise((finish) => {
+        heldReplies.set(prompt, finish)
+        res.once('close', finish)
+      })
+      heldReplies.delete(prompt)
+    } else {
+      await delay(prompt === 'hold' ? holdMs : responseMs)
+    }
     if (res.destroyed) return
     send({ content:prompt })
     send({}, 'stop')
@@ -69,7 +82,7 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   provider.listen(0,'127.0.0.1')
   await once(provider,'listening')
   const baseUrl='http://127.0.0.1:'+provider.address().port+'/v1'
-  await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture'},{id:'alternate'}]} }}))
+  await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture',input:['text','image']},{id:'alternate',input:['text','image']}]} }}))
   await writeFile(join(agent,'settings.json'),JSON.stringify({ defaultProvider:'fixture', defaultModel:'fixture' }))
 
   const portProbe = createServer()
@@ -109,7 +122,12 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
     throw new Error('Timed out')
   }
   return {
-    addr, home, project, agent, heard, boot, shutdown, waitFor,
+    addr, home, project, agent, heard, heardImages, boot, shutdown, waitFor,
+    releaseReply(prompt) {
+      const finish = heldReplies.get(prompt)
+      if (!finish) throw new Error('No reply is being held for ' + prompt)
+      finish()
+    },
     get logs() { return logs },
     async dispose() {
       await shutdown()

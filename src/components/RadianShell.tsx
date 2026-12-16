@@ -1,3 +1,4 @@
+import { AttachmentHandoff } from '#/features/sessions/conversation/components/AttachmentHandoff'
 import { Outlet } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -11,7 +12,7 @@ export function RadianShell() {
       <div className="flex h-dvh w-full overflow-hidden">
         <SessionSidebar />
         <main className="relative flex min-w-0 flex-1 flex-col">
-          <Outlet />
+          <AttachmentHandoff><Outlet /></AttachmentHandoff>
         </main>
       </div>
     </QueryClientProvider>

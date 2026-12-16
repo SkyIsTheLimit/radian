@@ -22,13 +22,15 @@ export const openSession = createServerFn({ method: 'POST' })
   .validator(validId)
   .handler(({ data }) => sessions.openSession(data.id))
 
+export type PromptImage = { type: 'image'; mimeType: string; data: string }
+
 export const sendPrompt = createServerFn({ method: 'POST' })
-  .validator((input: { id: string; prompt: string }) => {
+  .validator((input: { id: string; prompt: string; images?: PromptImage[] }) => {
     validId(input)
-    if (typeof input.prompt !== 'string' || !input.prompt.trim()) throw new Error('Enter a prompt.')
+    if (typeof input.prompt !== 'string') throw new Error('Invalid prompt.')
     return input
   })
-  .handler(({ data }) => sessions.sendPrompt(data.id, data.prompt))
+  .handler(({ data }) => sessions.sendPrompt(data.id, data.prompt, data.images))
 
 export const stopRun = createServerFn({ method: 'POST' })
   .validator(validId)
