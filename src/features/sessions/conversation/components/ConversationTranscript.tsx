@@ -3,6 +3,8 @@ import {
   MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from '#/components/ui/message-scroller'
 import { ConversationMessage } from './ConversationMessage'
+import { ConversationActivity } from './ConversationActivity'
+import { groupConversation } from '../conversation-activity'
 import { RunFailed } from './RunFailed'
 import type { DisplayMessage } from './ConversationMessage'
 
@@ -13,12 +15,14 @@ export function ConversationTranscript({ messages, running, failed }: { messages
       <MessageScroller className="min-h-0 flex-1">
       <MessageScrollerViewport>
         <MessageScrollerContent className="mx-auto max-w-[808px] gap-3.5 px-6 pb-6 pt-3 md:pt-[52px]">
-          {messages.map((message, index) => (
+          {groupConversation(messages).map((item) => (
             <MessageScrollerItem
-              key={`${message.role}-${message.timestamp}-${index}`}
-              scrollAnchor={message.role === 'user' && index === lastPrompt}
+              key={`${item.type}-${item.index}`}
+              scrollAnchor={item.type === 'message' && item.message.role === 'user' && item.index === lastPrompt}
             >
-              <ConversationMessage message={message} />
+              {item.type === 'message'
+                ? <ConversationMessage message={item.message} />
+                : <ConversationActivity steps={item.steps} running={running} />}
             </MessageScrollerItem>
           ))}
           {failed && !running && <MessageScrollerItem><RunFailed /></MessageScrollerItem>}

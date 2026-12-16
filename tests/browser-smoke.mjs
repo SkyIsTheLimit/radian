@@ -180,6 +180,27 @@ try {
   await phone.getByRole('button', { name:/^project/ }).last().click()
   await phone.waitForURL(/sessions\/(?!new)[a-z0-9-]+$/)
   await phone.getByRole('button', { name:'Choose model' }).getByText('alternate', { exact:true }).waitFor()
+  await desktop.getByRole('textbox', { name: 'Prompt' }).fill('trace')
+  await desktop.getByRole('button', { name: 'Send prompt', exact: true }).click()
+  await desktop.getByText('Native fixture reviewed.', { exact: true }).waitFor()
+  await phone.goto(desktop.url())
+  await phone.getByText('Native fixture reviewed.', { exact: true }).waitFor()
+  for (const page of [desktop, phone]) {
+    const toggle = page.getByRole('button', { name: 'Worked in 1 step' })
+    const action = page.getByText('read · native-tool-fixture.txt', { exact: true })
+    await action.waitFor()
+    assert.equal(await action.count(), 1, 'call and result share one activity step')
+    await toggle.click()
+    await action.waitFor({ state: 'hidden' })
+    await toggle.click()
+    await action.waitFor()
+    await page.getByText('Output', { exact: true }).click()
+    await page.getByText('Only the native Pi read tool can see this fixture.', { exact: true }).waitFor()
+  }
+  if (output) {
+    await desktop.screenshot({ animations: 'disabled', path: join(output, 'tool-activity-desktop.png') })
+    await phone.screenshot({ animations: 'disabled', path: join(output, 'tool-activity-mobile.png') })
+  }
   assert.deepEqual(errors, [], 'no browser runtime errors')
   console.log('PASS: desktop and mobile responsive overlay flows, folder registration, folderless and inherited drafts, Pi browser streaming and phone reload, Stop recovery')
 } catch(error) {
