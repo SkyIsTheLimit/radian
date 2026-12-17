@@ -36,6 +36,9 @@ export default function (pi) {
     }
   })
   pi.on('input', async (event, ctx) => {
+    if (event.text === 'queued-steer' && event.streamingBehavior === 'steer') {
+      return { action: 'transform', text: 'queued-steer-transformed' }
+    }
     if (event.text !== 'choose-input' && event.text !== 'cancel-input' && event.text !== 'timeout-input') return
     const shortcut = await ctx.ui.select('Which shortcut should open search?', ['⌘K', '⌘P'],
       event.text === 'timeout-input' ? { timeout: 800 } : undefined)

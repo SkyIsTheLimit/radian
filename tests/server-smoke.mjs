@@ -97,6 +97,11 @@ try {
   assert.equal(draftRows[0].id, created.id)
   assert.equal(draftRows[0].folderPath, project)
   const id=created.id
+  const invalidDelivery = await action('send', { id, prompt: 'must-not-run', delivery: 'replace' }, 400)
+  assert.equal(invalidDelivery.error, 'Invalid prompt delivery.')
+  const idleSteer = await action('send', { id, prompt: 'must-not-run', delivery: 'steer' }, 400)
+  assert.match(idleSteer.error, /Pi has finished/)
+  assert(!heard.includes('must-not-run'))
   const models = await action('models', { id })
   assert.deepEqual(models.current, { provider:'fixture', id:'fixture' })
   assert(models.models.some((model) => model.provider === 'fixture' && model.id === 'alternate'))
