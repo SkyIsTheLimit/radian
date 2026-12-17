@@ -1,3 +1,4 @@
+import type { PromptDelivery } from '#/server/sessions/sessions.functions'
 import { promptImages } from './conversation/attachment-draft'
 import type { ImageDraft } from './conversation/attachment-draft'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -19,10 +20,10 @@ export function useCreateSession(model?: { provider: string; modelId: string }) 
 export function useSendPrompt(id: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async (input: string | { prompt: string; images: ImageDraft[] }) => sendPrompt({
+    mutationFn: async (input: string | { prompt: string; images: ImageDraft[]; delivery?: PromptDelivery }) => sendPrompt({
       data: { id, ...(typeof input === 'string'
         ? { prompt: input }
-        : { prompt: input.prompt, images: await promptImages(input.images) }) },
+        : { prompt: input.prompt, images: await promptImages(input.images), delivery: input.delivery }) },
     }),
     onSuccess: (result) => {
       if (result.runId) {

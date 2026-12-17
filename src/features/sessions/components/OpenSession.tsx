@@ -110,10 +110,10 @@ export function OpenSession({ id }: { id: string }) {
             if (draftMarker === 'fork') client.setQueryData<BranchDraft>(branchDraftKey(id), { kind: 'fork', text })
           }} running={snapshot.isStreaming && !entryId}
           readOnly={Boolean(entryId)} disabled={send.isPending || stop.isPending || change.isPending || (snapshot.pendingInput.length > 0 && !snapshot.canFollowUp)}
-          onSend={() => {
+          onSend={(delivery) => {
             if (snapshot.isStreaming && images.length) return
             const text = draft
-            send.mutate({ prompt: text, images }, {
+            send.mutate({ prompt: text, images, delivery }, {
               onSuccess: () => {
                 setDraft((current) => current === text ? '' : current)
                 setImages(current => current.filter(image => !images.some(sent => sent.id === image.id)))

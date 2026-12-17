@@ -23,6 +23,8 @@ export const openSession = createServerFn({ method: 'POST' })
   .validator(validId)
   .handler(({ data }) => sessions.openSession(data.id))
 
+export type PromptDelivery = 'steer' | 'followUp'
+
 export type PromptImage = { type: 'image'; mimeType: string; data: string }
 
 export const answerInput = createServerFn({ method: 'POST' })
@@ -41,12 +43,15 @@ export const answerInput = createServerFn({ method: 'POST' })
   .handler(({ data }) => sessions.answerInput(data.id, data.response))
 
 export const sendPrompt = createServerFn({ method: 'POST' })
-  .validator((input: { id: string; prompt: string; images?: PromptImage[] }) => {
+  .validator((input: { id: string; prompt: string; images?: PromptImage[]; delivery?: PromptDelivery }) => {
     validId(input)
     if (typeof input.prompt !== 'string') throw new Error('Invalid prompt.')
+    if (input.delivery !== undefined && input.delivery !== 'steer' && input.delivery !== 'followUp') {
+      throw new Error('Invalid prompt delivery.')
+    }
     return input
   })
-  .handler(({ data }) => sessions.sendPrompt(data.id, data.prompt, data.images))
+  .handler(({ data }) => sessions.sendPrompt(data.id, data.prompt, data.images, data.delivery))
 
 export const stopRun = createServerFn({ method: 'POST' })
   .validator(validId)

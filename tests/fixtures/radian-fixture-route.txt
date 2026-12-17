@@ -16,7 +16,7 @@ export const Route = createFileRoute('/api/radian-fixture')({
             case 'create': return Response.json(await sessions.createSession({ data: { folderPath: input.path, model: input.model } }))
             case 'open': return Response.json(await sessions.openSession({ data: { id: input.id } }))
             case 'answer': return Response.json(await sessions.answerInput({ data: { id: input.id, response: input.response } }))
-            case 'send': return Response.json(await sessions.sendPrompt({ data: { id: input.id, prompt: input.prompt, images: input.images } }))
+            case 'send': return Response.json(await sessions.sendPrompt({ data: { id: input.id, prompt: input.prompt, images: input.images, delivery: input.delivery } }))
             case 'settings': return Response.json(await folders.inspectAgentSettings({ data: { folderPath: input.path } }))
             case 'globalModels': return Response.json(await sessions.listGlobalModels())
             case 'models': return Response.json(await sessions.listSessionModels({ data: { id: input.id } }))

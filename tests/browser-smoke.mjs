@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createTestHost } from './fixtures/test-host.mjs'
 
-const host = await createTestHost({ holdMs: 2600, responseMs: 1000, controlledPrompts: ['image-stop', 'image-finish'] })
+const host = await createTestHost({ holdMs: 2600, responseMs: 1000, controlledPrompts: ['image-stop', 'image-finish', 'reply-in-flight'] })
 const { addr, heard, heardImages, project, agent, boot, waitFor } = host
 
 const output = process.env.RADIAN_CAPTURE_DIR
@@ -244,7 +244,8 @@ try {
     await input.fill(unsent)
     await notice.waitFor()
     const sendFollowUp = page.getByRole('button', { name: 'Send follow up', exact: true })
-    assert.equal(await sendFollowUp.isDisabled(), true)
+    assert.equal(await sendFollowUp.isHidden(), true)
+    assert.equal(await stop.isVisible(), true)
     await input.press('Enter')
     assert.equal(await input.inputValue(), unsent)
     assert.equal(heard.includes(unsent), false)
@@ -314,6 +315,40 @@ try {
   await desktop.getByRole('button', { name: 'Stop', exact: true }).click()
   await desktop.getByText('Needs input · Single choice', { exact: true }).waitFor({ state: 'hidden' })
   assert(!heard.includes('cancel-input'))
+
+  await desktop.getByRole('textbox', { name: 'Prompt' }).fill('reply-in-flight')
+  await desktop.getByRole('button', { name: 'Send prompt', exact: true }).click()
+  const stop = desktop.getByRole('button', { name: 'Stop', exact: true })
+  await stop.waitFor()
+  assert(await desktop.getByRole('button', { name: 'Send prompt', exact: true }).isHidden())
+  await waitFor(() => heard.includes('reply-in-flight'))
+  await phone.reload()
+  await phone.getByRole('button', { name: 'Stop', exact: true }).waitFor()
+  await phone.getByRole('textbox', { name: 'Prompt' }).fill('queued-follow-up')
+  const followUp = phone.getByRole('button', { name: 'Send follow up', exact: true })
+  await followUp.waitFor()
+  assert(await phone.getByRole('button', { name: 'Stop', exact: true }).isHidden())
+  await followUp.click()
+  await phone.getByRole('button', { name: 'Stop', exact: true }).waitFor()
+
+  const draft = desktop.getByRole('textbox', { name: 'Prompt' })
+  await draft.fill('queued-steer')
+  const trigger = desktop.getByRole('button', { name: 'Choose how to send', exact: true })
+  await trigger.press('Enter')
+  const menu = desktop.getByRole('menu')
+  const followUpOption = menu.getByRole('menuitemradio', { name: 'Follow up', exact: true })
+  await followUpOption.waitFor()
+  assert.equal(await followUpOption.getAttribute('aria-checked'), 'true')
+  assert((await menu.boundingBox()).y < (await trigger.boundingBox()).y, 'delivery menu opens above the trigger')
+  await menu.getByRole('menuitemradio', { name: 'Steer', exact: true }).click()
+  await desktop.getByRole('button', { name: 'Steer', exact: true }).waitFor()
+  assert.equal(await draft.inputValue(), 'queued-steer', 'selecting delivery must not submit')
+  await draft.press('Enter')
+  await stop.waitFor()
+  assert(!heard.some((prompt) => prompt.startsWith('queued-')))
+  host.releaseReply('reply-in-flight')
+  await desktop.getByText('Hello queued-follow-up', { exact: true }).waitFor()
+  assert.deepEqual(heard.filter((prompt) => prompt.startsWith('queued-')), ['queued-steer-transformed', 'queued-follow-up'])
 
   assert.deepEqual(errors, [], 'no browser runtime errors')
   console.log('PASS: desktop and mobile responsive overlay flows, folder registration, folderless and inherited drafts, Pi browser streaming and phone reload, Stop recovery')

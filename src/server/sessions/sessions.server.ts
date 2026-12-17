@@ -1,3 +1,4 @@
+import type { PromptDelivery } from './sessions.functions'
 import { randomUUID } from 'node:crypto'
 import type { AgentSession, AgentSessionEvent, RpcExtensionUIResponse } from '@earendil-works/pi-coding-agent'
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
@@ -131,7 +132,7 @@ function snapshot(session: AgentSession) {
   }
 }
 
-export async function sendPrompt(id: string, prompt: string, attachments?: unknown) {
+export async function sendPrompt(id: string, prompt: string, attachments?: unknown, delivery: PromptDelivery = 'followUp') {
   const images = validatePromptImages(attachments)
   if (!prompt.trim() && !images.length) throw new Error('Enter a prompt.')
   const session = await resolveSession(id)
@@ -148,9 +149,12 @@ export async function sendPrompt(id: string, prompt: string, attachments?: unkno
     if (!session.isStreaming || current.stopping) {
       throw new Error('Answer or stop the current request before sending another prompt.')
     }
-    await session.prompt(prompt, { streamingBehavior: 'followUp' })
+    if (delivery === 'steer') await session.steer(prompt)
+    else await session.prompt(prompt, { streamingBehavior: 'followUp' })
     return { accepted: true as const, runId: current.id }
   }
+
+  if (delivery === 'steer') throw new Error('Pi has finished. Send this draft as a new prompt.')
 
   const run: ActiveRun = { id: randomUUID(), active: true, events: [], nextIndex: 1, listeners: new Set() }
   if (current) runs.delete(current.id)
