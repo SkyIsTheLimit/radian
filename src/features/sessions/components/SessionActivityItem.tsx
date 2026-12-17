@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Alert } from '#/components/ui/alert'
-import { RadianIcon } from '#/components/RadianIcon'
+import { CircleHelp, Folder } from 'lucide-react'
 import { formatSessionTime } from '../format-session-time'
 import { SessionStatusIndicator } from './SessionStatusIndicator'
 import type { SessionRow } from '../queries'
@@ -20,11 +20,11 @@ export function SessionActivityItem({ session }: { session: SessionRow }) {
       {session.preview && <span className="truncate text-sm text-muted-foreground">{session.preview}</span>}
       <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
         {formatSessionTime(session.updatedAt)} <span aria-hidden="true">·</span>
-        <RadianIcon name="folder-small" /> {folderName}
+        <Folder aria-hidden="true" className="size-[13px]" /> {folderName}
       </span>
       {session.pendingQuestion && (
         <Alert role="presentation" className="flex items-center gap-2 border-border bg-card md:max-w-[354px]">
-          <RadianIcon name="pending-question" className="shrink-0" /> {session.pendingQuestion}
+          <CircleHelp aria-hidden="true" className="size-4 shrink-0" /> {session.pendingQuestion}
         </Alert>
       )}
     </Link>

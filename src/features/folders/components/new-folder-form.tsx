@@ -3,7 +3,7 @@ import { Button } from '#/components/ui/button'
 import { DialogDescription, DialogTitle } from '#/components/ui/dialog'
 import { Field, FieldGroup } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
-import { RadianIcon } from '#/components/RadianIcon'
+import { Plus } from 'lucide-react'
 import { useCreateFolder } from '../mutations'
 import type { Folder } from '../queries'
 
@@ -32,7 +32,7 @@ export function NewFolderForm({
       {create.error && <p role="alert" className="text-sm text-destructive">{create.error.message}</p>}
       <div className="mt-auto flex flex-col gap-2 pt-4 md:flex-row-reverse">
         <Button type="submit" disabled={!folderName.trim() || create.isPending}>
-          <RadianIcon name="plus-primary" /> Create Folder
+          <Plus aria-hidden="true" className="size-4" /> Create Folder
         </Button>
         <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
       </div>

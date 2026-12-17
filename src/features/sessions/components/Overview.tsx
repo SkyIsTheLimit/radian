@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { RadianIcon } from '#/components/RadianIcon'
+import { Plus } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { EmptyFolders } from '#/features/folders/components/EmptyFolders'
 import { foldersQuery } from '#/features/folders/queries'
@@ -17,7 +17,7 @@ export function Overview() {
       <div className="mx-auto flex max-w-[760px] flex-col gap-10 md:gap-[18px]">
         <header className="flex items-center justify-between md:block">
           <h1 className="text-2xl font-semibold md:hidden">Sessions</h1>
-          <Button nativeButton={false} render={<Link to="/sessions/new" />} className="md:hidden"><RadianIcon name="plus-primary" /> New</Button>
+          <Button nativeButton={false} render={<Link to="/sessions/new" />} className="md:hidden"><Plus aria-hidden="true" className="size-4" /> New</Button>
           <h1 className="hidden text-[28px] font-semibold md:block">Recent activity</h1>
           <p className="mt-3 hidden text-sm text-muted-foreground md:block">Pick up a session from any folder.</p>
         </header>

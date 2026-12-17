@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
-import { Square } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { RadianIcon } from '#/components/RadianIcon'
 import { Button } from '#/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '#/components/ui/input-group'
 import type { PromptDelivery } from '#/server/sessions/sessions.functions'
@@ -65,7 +64,7 @@ export function Composer({
                 </Button>
               ) : (
                 <Button type="submit" size="icon" aria-label="Send prompt" className="rounded-full" disabled={!canSend}>
-                  <RadianIcon name="send" />
+                  <ArrowUp aria-hidden="true" className="size-4" />
                 </Button>
               )}
             </InputGroupAddon>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '#/components/ui/button'
-import { RadianIcon } from '#/components/RadianIcon'
+import { ChevronRight, Folder } from 'lucide-react'
 import { directoryQuery } from '../queries'
 import type { FolderTreeEntry } from './folder-tree'
 
@@ -26,14 +26,14 @@ export function FolderTreeRow({
           aria-expanded={expanded}
           onClick={() => onExpand(folder.path)}
         >
-          <RadianIcon name="chevron-tree" className={expanded ? 'rotate-90' : undefined} />
+          <ChevronRight aria-hidden="true" className={expanded ? 'size-[13px] rotate-90' : 'size-[13px]'} />
         </Button>
         <Button
           type="button" size="sm" variant={selected ? 'secondary' : 'ghost'}
           aria-pressed={selected} title={folder.name} className="min-w-0 shrink"
           onClick={() => onSelect(folder.path)}
         >
-          <RadianIcon name="folder-tree" className="shrink-0" />
+          <Folder aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0 max-w-28 truncate md:max-w-60">{folder.name}</span>
         </Button>
         {selected && folder.selectedAction}

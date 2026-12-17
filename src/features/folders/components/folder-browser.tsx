@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '#/components/ui/button'
 import { DialogClose, DialogDescription, DialogTitle } from '#/components/ui/dialog'
-import { RadianIcon } from '#/components/RadianIcon'
+import { Check, Plus } from 'lucide-react'
 import { directoryQuery, foldersQuery } from '../queries'
 import type { Folder } from '../queries'
 import { FolderTree } from './folder-tree'
@@ -30,12 +30,12 @@ export function FolderBrowser({
         ? <span className="ml-auto shrink-0 rounded-full border border-border px-2 py-1 text-[10px] text-muted-foreground">WORKSPACE ROOT</span>
         : added && (
           <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
-            <RadianIcon name="check" /> ADDED
+            <Check aria-hidden="true" className="size-[13px] opacity-65" /> ADDED
           </span>
         ),
       selectedAction: (
         <Button type="button" size="xs" variant="outline" onClick={() => onNewFolder(folder.path)} className="rounded-full md:hidden">
-          <RadianIcon name="plus" /> New
+          <Plus aria-hidden="true" className="size-3.5" /> New
         </Button>
       ),
       children: (entries) => entries.map((entry) => display(entry)),
@@ -47,7 +47,7 @@ export function FolderBrowser({
       <div className="flex items-center justify-between">
         <DialogTitle>Choose a Folder</DialogTitle>
         <Button type="button" size="sm" onClick={() => activePath && onNewFolder(activePath)} disabled={!activePath} className="hidden md:inline-flex">
-          <RadianIcon name="plus-primary" /> New
+          <Plus aria-hidden="true" className="size-4" /> New
         </Button>
       </div>
       <DialogDescription>Browse folders inside your workspace.</DialogDescription>

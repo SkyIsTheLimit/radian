@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
-import { RadianIcon } from '#/components/RadianIcon'
+import { House, Plus } from 'lucide-react'
 import { AddFolder } from '#/features/folders/components/add-folder'
 import { foldersQuery } from '#/features/folders/queries'
 import { useCreateSession } from '../mutations'
@@ -37,21 +37,22 @@ export function SessionSidebar() {
         activeProps={{ className: folders.length ? 'bg-background text-foreground' : undefined }}
         className="group/overview flex h-[34px] items-center gap-2 rounded-[7px] px-2.5 text-sm text-muted-foreground hover:bg-background hover:text-foreground"
       >
-        <RadianIcon name="home" className={folders.length ? "group-aria-[current=page]/overview:hidden" : undefined} />
-        {folders.length > 0 && <RadianIcon name="home-active" className="hidden group-aria-[current=page]/overview:block" />}
+        <House aria-hidden="true" className={folders.length
+          ? 'size-4 text-muted-foreground group-aria-[current=page]/overview:text-foreground'
+          : 'size-4 text-muted-foreground'} />
         Overview
       </Link>
       <div className="mt-5 flex items-center justify-between px-2.5">
         <h2 className="text-xs text-muted-foreground">Folders</h2>
         <AddFolder renderTrigger={(open) => (
           <Button type="button" size="icon-sm" variant="ghost" onClick={open} aria-label="Add folder">
-            <RadianIcon name="plus" />
+            <Plus aria-hidden="true" className="size-3.5" />
           </Button>
         )} />
       </div>
       <div className="ml-2.5 mt-5">
         <Button type="button" variant="outline" disabled={create.isPending} onClick={newSession}>
-          <RadianIcon name="plus" /> New session
+          <Plus aria-hidden="true" className="size-3.5" /> New session
         </Button>
       </div>
       {create.error && <p role="alert" className="mt-2 text-xs text-destructive">{create.error.message}</p>}

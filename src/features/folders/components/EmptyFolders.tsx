@@ -1,4 +1,4 @@
-import { RadianIcon } from '#/components/RadianIcon'
+import { Folder, Plus } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import {
   Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle,
@@ -16,13 +16,13 @@ export function EmptyFolders() {
         <Empty className="gap-4 border-none p-3">
           <EmptyHeader className="gap-1">
             <EmptyMedia variant="icon" className="mb-2 size-10 rounded-lg">
-              <RadianIcon name="folder-large" />
+              <Folder aria-hidden="true" className="size-6" />
             </EmptyMedia>
             <EmptyTitle className="text-lg font-semibold tracking-normal">No Folders Added Yet</EmptyTitle>
             <EmptyDescription>Add a folder to start working inside of it.</EmptyDescription>
           </EmptyHeader>
           <AddFolder renderTrigger={(open) => (
-            <Button size="lg" type="button" onClick={open}><RadianIcon name="plus-primary" /> Add Folder</Button>
+            <Button size="lg" type="button" onClick={open}><Plus aria-hidden="true" className="size-4" /> Add Folder</Button>
           )} />
         </Empty>
       </div>
