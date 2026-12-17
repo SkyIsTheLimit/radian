@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { RadianIcon } from '#/components/RadianIcon'
+import { ChevronsUpDown, EllipsisVertical } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { sessionsQuery } from '../queries'
@@ -13,7 +13,7 @@ export function MobileSessionHeader({ id, folderPath, title }: { id?: string; fo
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button type="button" variant="outline" className="h-11 min-w-0 flex-1 justify-between rounded-lg bg-card px-3" />}>
           <span className="truncate">{title ?? active?.title ?? 'New session'}</span>
-          <RadianIcon name="switch" />
+          <ChevronsUpDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-60">
           <DropdownMenuGroup>
@@ -28,7 +28,7 @@ export function MobileSessionHeader({ id, folderPath, title }: { id?: string; fo
       </DropdownMenu>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button aria-label="Session menu" type="button" variant="ghost" size="icon" />}>
-          <RadianIcon name="more" />
+          <EllipsisVertical aria-hidden="true" className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>

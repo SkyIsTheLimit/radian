@@ -1,5 +1,4 @@
-import { ChevronRightIcon, GitBranchIcon, InfoIcon, LoaderCircleIcon } from 'lucide-react'
-import { RadianIcon } from '#/components/RadianIcon'
+import { ChevronRightIcon, Folder, GitBranchIcon, InfoIcon, LoaderCircleIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Button } from '#/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
@@ -25,7 +24,7 @@ export function BranchFileTree({ destinations, pending, error, busy, previewId, 
       {destinations.length ? <Collapsible defaultOpen>
         <CollapsibleTrigger render={<Button variant="ghost" type="button" size="sm" className="w-full justify-start" />}>
           <ChevronRightIcon className="group-data-panel-open/button:rotate-90" />
-          <RadianIcon name="folder-tree" />
+          <Folder aria-hidden="true" className="size-4" />
           Main
         </CollapsibleTrigger>
         <CollapsibleContent>

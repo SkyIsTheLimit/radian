@@ -21,7 +21,7 @@ export type DisplayMessage = {
 
 export type ActivityStep = {
   label: string
-  icon: 'activity-file' | 'activity-terminal' | 'activity-reasoning'
+  kind: 'file' | 'terminal' | 'reasoning'
   detail?: string
   output?: string
   failed?: boolean
@@ -84,7 +84,7 @@ export function groupConversation(messages: DisplayMessage[]) {
     if (message.role === 'assistant') {
       for (const part of parts) {
         if (part.type === 'thinking' && part.thinking?.trim()) {
-          append(index, { label: 'Thinking', icon: 'activity-reasoning', detail: part.thinking })
+          append(index, { label: 'Thinking', kind: 'reasoning', detail: part.thinking })
         }
         if (part.type === 'toolCall') {
           append(index, toolStep(part.name ?? 'Tool', part.arguments, results.get(part)))
@@ -102,7 +102,7 @@ function toolStep(name: string, args: ConversationPart['arguments'], result?: Di
   const context = command ?? file
   return {
     label: context ? `${name} · ${context}` : name,
-    icon: command ? 'activity-terminal' : 'activity-file',
+    kind: command ? 'terminal' : 'file',
     output: result && messageText(result),
     failed: result?.isError,
     pending: !result,

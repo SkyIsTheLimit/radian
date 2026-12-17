@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { RadianIcon } from '#/components/RadianIcon'
+import { ChevronRight, FolderIcon } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import type { Folder } from '#/features/folders/queries'
 import { SessionStatusIndicator } from './SessionStatusIndicator'
@@ -9,8 +9,8 @@ export function FolderSessions({ folder, sessions }: { folder: Folder; sessions:
   return (
     <Collapsible defaultOpen className="group/folder flex flex-col gap-1">
       <CollapsibleTrigger className="group/trigger flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted">
-        <RadianIcon name="chevron-sidebar" className="group-data-[panel-open]/trigger:rotate-90" />
-        <RadianIcon name="folder" />
+        <ChevronRight aria-hidden="true" className="size-[13px] group-data-[panel-open]/trigger:rotate-90" />
+        <FolderIcon aria-hidden="true" className="size-[15px]" />
         <span className="truncate">{folder.name}</span>
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-1 pl-3">

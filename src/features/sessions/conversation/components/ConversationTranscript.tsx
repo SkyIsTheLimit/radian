@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { BranchDraftMarker } from '../../branches/BranchDraftMarker'
 import { MessageBranchActions } from '../../branches/MessageBranchActions'
 import type { BranchDraft } from '../../branches/branch-model'
-import { RadianIcon } from '#/components/RadianIcon'
+import { LoaderCircle } from 'lucide-react'
 import {
   MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from '#/components/ui/message-scroller'
@@ -55,7 +55,7 @@ export function ConversationTranscript({ messages, running, failed, draftMarker,
           {running && !input && (
             <MessageScrollerItem>
               <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-                <RadianIcon name="spinner" className="motion-safe:animate-spin" /> Working…
+                <LoaderCircle aria-hidden="true" className="size-3.5 motion-safe:animate-spin" /> Working…
               </p>
             </MessageScrollerItem>
           )}

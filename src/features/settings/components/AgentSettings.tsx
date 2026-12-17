@@ -1,5 +1,4 @@
-import { SettingsIcon } from 'lucide-react'
-import { RadianIcon } from '#/components/RadianIcon'
+import { Folder, SettingsIcon } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '#/components/ui/dialog'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '#/components/ui/sheet'
@@ -9,7 +8,7 @@ export function AgentSettings({ folderPath }: { folderPath?: string }) {
   const name = folderPath?.split(/[\\/]/).filter(Boolean).at(-1) ?? folderPath
   const folder = folderPath && (
     <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-      <RadianIcon name="folder-tree" className="shrink-0" />
+      <Folder aria-hidden="true" className="size-4 shrink-0" />
       <span className="truncate">{name}</span>
     </span>
   )

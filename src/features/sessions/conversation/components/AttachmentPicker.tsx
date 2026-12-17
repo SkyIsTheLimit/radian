@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
-import { RadianIcon } from '#/components/RadianIcon'
+import { Plus } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
 import { imageDrafts, imageMimeTypes, maxImageBytes, maxImages } from '../attachment-draft'
@@ -15,7 +15,7 @@ export function AttachmentPicker({
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
-  const icon = <RadianIcon name="composer-add" />
+  const icon = <Plus aria-hidden="true" className="size-4" />
   function browse() {
     setError('')
     input.current?.click()

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '#/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '#/components/ui/sheet'
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
-import { RadianIcon } from '#/components/RadianIcon'
+import { ChevronDown, Folder } from 'lucide-react'
 import { foldersQuery } from '../queries'
 import { FolderPickerList } from './FolderPickerList'
 
@@ -15,7 +15,7 @@ export function FolderSwitcher({
 }) {
   const folders = useQuery(foldersQuery).data ?? []
   const label = folders.find((folder) => folder.path === activePath)?.name ?? 'Select a folder'
-  const glyphs = <><RadianIcon name="folder" /> {label} <RadianIcon name="chevron-up" /></>
+  const glyphs = <><Folder aria-hidden="true" className="size-[15px]" /> {label} <ChevronDown aria-hidden="true" className="size-[13px]" /></>
 
   return (
     <>

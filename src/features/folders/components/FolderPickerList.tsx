@@ -3,7 +3,7 @@ import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { SheetClose } from '#/components/ui/sheet'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
-import { RadianIcon } from '#/components/RadianIcon'
+import { Check, Plus } from 'lucide-react'
 import type { Folder } from '../queries'
 
 export function FolderPickerList({
@@ -30,13 +30,13 @@ export function FolderPickerList({
                 <span className="max-w-full truncate">{folder.name}</span>
                 <span className="max-w-full truncate text-xs text-muted-foreground">{folder.path}</span>
               </span>
-              {folder.path === activePath && <RadianIcon name="check" />}
+              {folder.path === activePath && <Check aria-hidden="true" className="size-[13px] opacity-65" />}
             </Close>
           </li>
         ))}
       </ul>
       <Close render={<Button type="button" variant="outline" className="w-full" />} onClick={onAddFolder}>
-        <RadianIcon name="plus" /> Add Folder
+        <Plus aria-hidden="true" className="size-3.5" /> Add Folder
       </Close>
     </div>
   )
