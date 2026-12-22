@@ -3,7 +3,7 @@ import { promptImages } from './conversation/attachment-draft'
 import type { ImageDraft } from './conversation/attachment-draft'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { RpcExtensionUIResponse } from '@earendil-works/pi-coding-agent'
-import { answerInput, createSession, selectSessionModel, sendPrompt, stopRun } from '#/server/sessions/sessions.functions'
+import { answerInput, createSession, selectSessionModel, selectSessionThinkingLevel, sendPrompt, stopRun } from '#/server/sessions/sessions.functions'
 import { sessionModelsQuery, sessionQuery, sessionsQuery } from './queries'
 
 export function useCreateSession(model?: { provider: string; modelId: string }) {
@@ -47,6 +47,16 @@ export function useSelectSessionModel(id: string) {
   return useMutation({
     mutationFn: ({ provider, modelId }: { provider: string; modelId: string }) =>
       selectSessionModel({ data: { id, provider, modelId } }),
+    onSuccess: (catalog) => {
+      client.setQueryData(sessionModelsQuery(id).queryKey, catalog)
+    },
+  })
+}
+
+export function useSelectSessionThinkingLevel(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (level: string) => selectSessionThinkingLevel({ data: { id, level } }),
     onSuccess: (catalog) => {
       client.setQueryData(sessionModelsQuery(id).queryKey, catalog)
     },

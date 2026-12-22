@@ -71,6 +71,14 @@ export const selectSessionModel = createServerFn({ method: 'POST' })
   })
   .handler(({ data }) => sessions.selectSessionModel(data.id, data.provider, data.modelId))
 
+export const selectSessionThinkingLevel = createServerFn({ method: 'POST' })
+  .validator((input: { id: string; level: string }) => {
+    validId(input)
+    if (typeof input.level !== 'string' || !input.level) throw new Error('Invalid thinking level.')
+    return input
+  })
+  .handler(({ data }) => sessions.selectSessionThinkingLevel(data.id, data.level))
+
 export const listGlobalModels = createServerFn({ method: 'GET' })
   .handler(() => sessions.listGlobalModels())
 

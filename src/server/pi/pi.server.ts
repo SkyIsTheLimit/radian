@@ -221,7 +221,20 @@ export async function listGlobalPiModels() {
 }
 
 export function listPiModels(session: AgentSession) {
-  return modelCatalog(session.modelRuntime, modelOptions(session), session.model)
+  return {
+    ...modelCatalog(session.modelRuntime, modelOptions(session), session.model),
+    thinking: session.model ? {
+      current: session.thinkingLevel,
+      available: session.getAvailableThinkingLevels(),
+    } : null,
+  }
+}
+
+export function selectPiThinkingLevel(session: AgentSession, requested: string) {
+  const level = session.model && session.getAvailableThinkingLevels().find((value) => value === requested)
+  if (level === undefined) throw new Error('This thinking level is not available for the selected model.')
+  session.setThinkingLevel(level)
+  return listPiModels(session)
 }
 
 export async function selectPiModel(session: AgentSession, provider: string, modelId: string) {
