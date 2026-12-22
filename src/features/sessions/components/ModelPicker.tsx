@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { ArrowLeftIcon, CheckIcon, ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '#/components/ui/input-group'
-import type { SessionModelCatalog } from '../queries'
+import type { ModelCatalog } from '../queries'
 
-type Model = SessionModelCatalog['models'][number]
+type Model = ModelCatalog['models'][number]
 
 export function ModelPicker({ catalog, loading, error, pending, onSelect }: {
-  catalog?: SessionModelCatalog
+  catalog?: ModelCatalog
   loading: boolean
   error?: string
   pending: boolean

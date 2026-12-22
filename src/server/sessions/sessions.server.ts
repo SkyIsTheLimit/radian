@@ -4,7 +4,7 @@ import type { AgentSession, AgentSessionEvent, RpcExtensionUIResponse } from '@e
 import { listFolders, requireRegisteredFolder } from '../folders/folders.server'
 import {
   discoverPiSessions, forkPiSession, getLivePiSession, getPiBranchState, getPiConversationEntry,
-  listGlobalPiModels, listPiModels, newPiSession, projectPiBranch, readPiBranchState, resumePiSession, selectPiModel,
+  listGlobalPiModels, listPiModels, newPiSession, projectPiBranch, readPiBranchState, resumePiSession, selectPiModel, selectPiThinkingLevel,
 } from '../pi/pi.server'
 import { bindPiInput, cancelPiInputs, pendingPiInputs, respondToPiInput } from '../pi/extension-input.server'
 import type { PiInput } from '../pi/extension-input.server'
@@ -238,6 +238,10 @@ export async function listSessionModels(id: string) {
 
 export async function selectSessionModel(id: string, provider: string, modelId: string) {
   return selectPiModel(await resolveSession(id), provider, modelId)
+}
+
+export async function selectSessionThinkingLevel(id: string, level: string) {
+  return selectPiThinkingLevel(await resolveSession(id), level)
 }
 
 export function listGlobalModels() {

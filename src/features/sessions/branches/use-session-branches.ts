@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { continueSessionBranch, forkSession } from '#/server/sessions/sessions.functions'
-import { sessionQuery, sessionsQuery } from '../queries'
+import { sessionModelsQuery, sessionQuery, sessionsQuery } from '../queries'
 import { branchDraftKey, branchPreviewQuery, sessionBranchesQuery } from './branch-queries'
 import type { BranchDraft } from './branch-model'
 
@@ -30,6 +30,7 @@ export function useSessionBranches(id: string, onBranch: (text: string | null) =
       setEntryId(null)
       if (action === 'branch') {
         client.setQueryData(sessionQuery(id).queryKey, result.session)
+        void client.invalidateQueries({ queryKey: sessionModelsQuery(id).queryKey })
         onBranch(result.draft)
         setDesktopOpen(true)
         setMobileOpen(false)

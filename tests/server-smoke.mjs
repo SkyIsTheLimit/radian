@@ -106,9 +106,16 @@ try {
   assert.deepEqual(models.current, { provider:'fixture', id:'fixture' })
   assert(models.models.some((model) => model.provider === 'fixture' && model.id === 'alternate'))
   assert(!JSON.stringify(models).includes('test-not-a-secret'))
+  assert.deepEqual(models.thinking, { current:'off', available:['off'] })
+  await action('selectThinking', { id, level:'high' }, 400)
+  await action('selectThinking', { id, level:2 }, 400)
   await action('selectModel', { id, provider:'fixture', modelId:'missing' }, 400)
   const selected = await action('selectModel', { id, provider:'fixture', modelId:'alternate' })
   assert.deepEqual(selected.current, { provider:'fixture', id:'alternate' })
+  assert.deepEqual(selected.thinking.available, ['off','minimal','low','medium','high'])
+  await action('selectThinking', { id, level:'xhigh' }, 400)
+  const thinking = await action('selectThinking', { id, level:'high' })
+  assert.equal(thinking.thinking.current, 'high')
   const invalidImage = await action('send', {
     id, prompt: 'must-not-run',
     images: [{ type: 'image', mimeType: 'image/png', data: Buffer.from('not a PNG').toString('base64') }],
@@ -129,6 +136,7 @@ try {
   const reconnect=await events(first.runId,'agent_settled',partial.at(-1)[0])
   assert(reconnect[0][0]>partial.at(-1)[0])
   assert.deepEqual(heard,['one'])
+  assert.equal(host.heardThinking.get('one'), 'high')
   const after=await action('open',{id})
   assert.equal(after.isStreaming,false)
   assert.equal(JSON.parse(after.messagesJson).filter(m=>m.role==='user').length,1)
@@ -196,6 +204,7 @@ try {
   await waitFor(async () => !(await action('open', { id })).isStreaming)
   assert.deepEqual((await action('open', { id })).pendingInput, [])
 
+  await action('selectThinking', { id, level:'high' })
   await shutdown()
   await boot()
   assert.deepEqual(await action('folders'),[folder])
@@ -205,6 +214,7 @@ try {
   database.close()
   const reopened=await action('open',{id})
   assert.deepEqual((await action('models', { id })).current, { provider:'fixture', id:'alternate' })
+  assert.equal((await action('models', { id })).thinking.current, 'high')
   const stagedDraft = await action('create', { path:project, model:{ provider:'fixture', modelId:'alternate' } })
   assert.deepEqual((await action('models', { id:stagedDraft.id })).current, { provider:'fixture', id:'alternate' })
   const newDraft = await action('create', { path:project })

@@ -21,6 +21,7 @@ export async function createTestHost({ testRoute = false, holdMs = 1600, respons
   const agent = join(home, 'pi')
   const heard = []
   const heardImages = []
+  const heardThinking = new Map()
   const heldReplies = new Map()
   await mkdir(project)
   await mkdir(join(agent, 'extensions'), { recursive: true })
@@ -63,6 +64,7 @@ export default function (pi) {
     const message = request.messages.filter((m) => m.role === 'user').at(-1)
     const prompt = typeof message.content === 'string' ? message.content : message.content.map((p)=>p.text).join('')
     heard.push(prompt)
+    heardThinking.set(prompt, request.reasoning_effort)
     if (Array.isArray(message.content)) {
       heardImages.push(...message.content.filter((part) => part.type === 'image_url').map((part) => ({ prompt, url: part.image_url.url })))
     }
@@ -114,7 +116,7 @@ export default function (pi) {
   provider.listen(0,'127.0.0.1')
   await once(provider,'listening')
   const baseUrl='http://127.0.0.1:'+provider.address().port+'/v1'
-  await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture',input:['text','image']},{id:'alternate',input:['text','image']}]} }}))
+  await writeFile(join(agent,'models.json'),JSON.stringify({providers:{ fixture:{baseUrl, api:'openai-completions', apiKey:'test-not-a-secret', models:[{id:'fixture',input:['text','image']},{id:'alternate',input:['text','image'],reasoning:true,compat:{supportsReasoningEffort:true}}]} }}))
   await writeFile(join(agent,'settings.json'),JSON.stringify({ defaultProvider:'fixture', defaultModel:'fixture' }))
 
   const portProbe = createServer()
@@ -154,7 +156,7 @@ export default function (pi) {
     throw new Error('Timed out')
   }
   return {
-    addr, home, project, agent, heard, heardImages, boot, shutdown, waitFor,
+    addr, home, project, agent, heard, heardImages, heardThinking, boot, shutdown, waitFor,
     releaseReply(prompt) {
       const finish = heldReplies.get(prompt)
       if (!finish) throw new Error('No reply is being held for ' + prompt)

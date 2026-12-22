@@ -27,6 +27,8 @@ export function sessionModelsQuery(id: string) {
 
 export type SessionModelCatalog = Awaited<ReturnType<typeof listSessionModels>>
 
+export type ModelCatalog = Pick<SessionModelCatalog, 'models' | 'current'>
+
 export const globalModelsQuery = queryOptions({
   queryKey: ['global-models'], queryFn: () => listGlobalModels(),
 })
